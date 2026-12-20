@@ -67,6 +67,6 @@ artifacts:
   - path: .enki/initiatives/clinician-availability-integration/artifacts/integration-design.md
     summary: Calendly availability capability findings and integration design decisions (approved by the Owner).
   - path: .enki/initiatives/clinician-availability-integration/artifacts/view-availability-design.md
-    summary: DRAFT design notes for the read-only View Availability screen and its relation to Manage Availability (awaiting review and Owner approval).
+    summary: Approved design notes for the read-only View Availability screen and its relation to Manage Availability (keep separate while Manage is editable; merge if Manage becomes read-only).
   - path: .enki/initiatives/clinician-availability-integration/artifacts/view-availability-prototype/README.md
     summary: Clickable View Availability prototype in the app's stack against the mock client; README says how to run it.

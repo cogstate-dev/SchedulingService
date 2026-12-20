@@ -5,7 +5,7 @@ title: "Design the View Availability screen and how it differs from Manage Avail
 type: design
 mode: interactive
 dependencies: []
-status: todo
+status: done
 
 goal: >-
   An agreed design for the read-only View Availability screen in the CTOP
@@ -80,8 +80,8 @@ references:
     summary: Outputs locate the Available Meeting Times section and its states.
 outputs:
   - path: .enki/initiatives/clinician-availability-integration/artifacts/view-availability-design.md
-    summary: DRAFT design notes with a recommended answer to every question; awaiting user review and Owner approval.
+    summary: Approved design notes with an answer to every question, including keep-separate or merge under both Calendly outcomes.
   - path: .enki/initiatives/clinician-availability-integration/artifacts/view-availability-prototype/README.md
-    summary: Clickable prototype (round 1, feedback strip still wired in). Run from manage-availability-ui/ with `npx vite --config ../.enki/initiatives/clinician-availability-integration/artifacts/view-availability-prototype/vite.config.ts`, then open http://localhost:5174.
+    summary: Approved clickable prototype, feedback layer removed. Run from manage-availability-ui/ with `npx vite --config ../.enki/initiatives/clinician-availability-integration/artifacts/view-availability-prototype/vite.config.ts`, then open http://localhost:5174.
   - path: .enki/docs/domain.md
     summary: Added the View Availability term.
