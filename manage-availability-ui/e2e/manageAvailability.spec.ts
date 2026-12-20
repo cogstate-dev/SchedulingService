@@ -9,6 +9,7 @@ import {
   schedule,
   wday,
 } from './calendlyStub.ts'
+import { openManage } from './navigation.ts'
 
 // The real UI, the real SchedulingService and a stub Calendly HTTP server; each test arranges what Calendly says.
 
@@ -25,7 +26,7 @@ test('shows the real availability from the default Calendly Schedule', async ({ 
     ]),
   )
 
-  await page.goto('/')
+  await openManage(page)
 
   await expect(page.getByTestId('time-zone')).toHaveText('Time zone: America/Chicago')
   const days = page.getByRole('switch')
@@ -51,7 +52,7 @@ test('says an unsupported schedule is managed in Calendly and shows no form', as
     ]),
   )
 
-  await page.goto('/')
+  await openManage(page)
 
   await expect(page.getByText(UNSUPPORTED)).toBeVisible()
   await expect(page.getByRole('switch')).toHaveCount(0)
@@ -61,7 +62,7 @@ test('says an unsupported schedule is managed in Calendly and shows no form', as
 test('treats a date rule with no intervals as unsupported', async ({ page }) => {
   await arrangeSchedules(schedule(true, 'UTC', [...officeWeek(), dateRule('2026-12-25')]))
 
-  await page.goto('/')
+  await openManage(page)
 
   await expect(page.getByText(UNSUPPORTED)).toBeVisible()
 })
@@ -69,7 +70,7 @@ test('treats a date rule with no intervals as unsupported', async ({ page }) => 
 test('shows the load error when the Clinician has no default schedule', async ({ page }) => {
   await arrangeSchedules(schedule(false, 'UTC', officeWeek()))
 
-  await page.goto('/')
+  await openManage(page)
 
   await expect(page.getByText('Availability could not be loaded.')).toBeVisible()
   await expect(page.getByText(UNSUPPORTED)).toHaveCount(0)
@@ -78,7 +79,7 @@ test('shows the load error when the Clinician has no default schedule', async ({
 test('shows the load error when Calendly fails', async ({ page }) => {
   await arrangeSchedulesResponse(500, { title: 'Internal Server Error' })
 
-  await page.goto('/')
+  await openManage(page)
 
   await expect(page.getByText('Availability could not be loaded.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
@@ -87,7 +88,7 @@ test('shows the load error when Calendly fails', async ({ page }) => {
 test('shows the load error when Calendly rate-limits, and Retry loads once Calendly recovers', async ({ page }) => {
   await arrangeSchedulesResponse(429, { title: 'Too many requests' }, { 'Retry-After': '1' })
 
-  await page.goto('/')
+  await openManage(page)
   await expect(page.getByText('Availability could not be loaded.')).toBeVisible()
 
   await resetStub()

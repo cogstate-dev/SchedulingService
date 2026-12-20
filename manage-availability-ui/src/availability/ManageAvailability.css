@@ -28,6 +28,7 @@ input:focus-visible, button:focus-visible { outline: 2px solid #006bff; outline-
 .empty-state { color: #7a8794; margin: 12px 0 0; }
 .date-field input[type='date'] { padding: 8px 10px; border: 1px solid #b8c4d2; border-radius: 6px; font: inherit; }
 .date-field input[aria-invalid='true'] { border-color: #c62828; }
+.link-button { background: none; border: 0; padding: 0; color: #006bff; text-decoration: underline; }
 .override-note { flex-basis: 100%; margin: 0; color: #5b6b7f; font-size: 14px; }
 
 .meeting-times-day { margin: 16px 0 0; }

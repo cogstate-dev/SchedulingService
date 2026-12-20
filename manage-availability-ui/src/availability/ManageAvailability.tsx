@@ -90,7 +90,12 @@ function reducer(state: Draft | null, action: Action): Draft | null {
 type LoadState = 'loading' | 'ready' | 'error' | 'unsupported'
 type SaveState = 'idle' | 'saving' | 'success' | 'error'
 
-export function ManageAvailability() {
+interface Props {
+  /** Goes to the read-only View Availability screen; the link shows only when given. */
+  onView?: () => void
+}
+
+export function ManageAvailability({ onView }: Props = {}) {
   const client = useAvailabilityClient()
   const [draft, dispatch] = useReducer(reducer, null)
   const [loadState, setLoadState] = useState<LoadState>('loading')
@@ -155,6 +160,13 @@ export function ManageAvailability() {
           </button>
         )}
       </header>
+      {onView && (
+        <p className="muted">
+          <button type="button" className="link-button" onClick={onView}>
+            View availability
+          </button>
+        </p>
+      )}
 
       <div aria-live="polite">
         {saveState === 'success' && (

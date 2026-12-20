@@ -5,7 +5,7 @@ title: "Add the View Availability screen to the CTOP Setup Application"
 type: implementation
 mode: autonomous
 dependencies: ["002", "005"]
-status: todo
+status: done
 
 goal: >-
   The read-only View Availability screen from the approved design is part of
@@ -58,4 +58,18 @@ references:
     summary: Outputs locate the meeting-times endpoint and its Playwright stubs.
   - path: manage-availability-ui/src/App.tsx
     summary: Sidebar navigation to extend.
-outputs: []
+outputs:
+  - path: manage-availability-ui/src/availability/ViewAvailability.tsx
+    summary: The read-only screen (Weekly hours, Date-Specific Hours with replacement wording, Next 14 days, MeetingTimes; loading, empty, load error with Retry, unsupported schedule). Reads only through AvailabilityClient; reuses MeetingTimes, which shows even for an unsupported schedule.
+  - path: manage-availability-ui/src/availability/viewAvailabilityDates.ts
+    summary: Display-only date helpers ported from the prototype (formatting, effectiveDay for the 14-day list and the replaced weekly hours); ViewAvailability.css holds its styles, and .link-button moved into ManageAvailability.css.
+  - path: manage-availability-ui/src/App.tsx
+    summary: "View Availability" above "Manage Availability" and the default page; "Edit availability" goes to Manage.
+  - path: manage-availability-ui/src/availability/ManageAvailability.tsx
+    summary: Only change is the optional onView prop that renders the "View availability" link under the header.
+  - path: manage-availability-ui/src/availability/ViewAvailability.test.tsx
+    summary: Component tests with the mock client (content, override wording, 14-day derivation, states, navigation). ManageAvailability.test.tsx and DateSpecificHours.test.tsx now click "Manage Availability" first because View is the landing page.
+  - path: manage-availability-ui/e2e/viewAvailability.spec.ts
+    summary: Playwright scenarios against the real SchedulingService with stubbed Calendly (loaded, empty, load error with Retry, meeting-times error, unsupported schedule, View <-> Manage). e2e/navigation.ts (openManage) lets the existing specs reach Manage from the new landing page.
+  - path: manage-availability-ui/README.md
+    summary: Screen table, navigation and e2e landing page documented.

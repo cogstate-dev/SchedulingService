@@ -12,6 +12,7 @@ import {
   utcDate,
   wday,
 } from './calendlyStub.ts'
+import { openManage } from './navigation.ts'
 
 // Save Availability through the real UI and the real SchedulingService to a stub Calendly.
 // The schedules use UTC so that "today" is the same date for the browser, the service and the test.
@@ -26,7 +27,7 @@ const save = (page: Page) => page.getByRole('button', { name: 'Save Availability
 test('saves a Weekly Hours change to the default schedule, and a reload shows it', async ({ page }) => {
   await arrangeSchedules(schedule(true, 'UTC', officeWeek()))
   await arrangeUpdateResponse(200)
-  await page.goto('/')
+  await openManage(page)
   await expect(page.getByTestId('time-zone')).toHaveText('Time zone: UTC')
 
   await page.getByLabel('Monday end time').fill('18:30')
@@ -54,7 +55,7 @@ test('saves a Weekly Hours change to the default schedule, and a reload shows it
   // Calendly now holds what was saved; a reload shows it.
   await resetStub()
   await arrangeSchedules(schedule(true, 'UTC', update!.body.rules))
-  await page.reload()
+  await openManage(page)
   await expect(page.getByLabel('Monday end time')).toHaveValue('18:30')
   await expect(page.getByRole('switch', { name: 'Tuesday' })).not.toBeChecked()
   await expect(page.getByRole('switch', { name: 'Saturday' })).toBeChecked()
@@ -65,7 +66,7 @@ test('saves Date-Specific Hours as date rules, and a reload shows them', async (
   const date = utcDate(10)
   await arrangeSchedules(schedule(true, 'UTC', officeWeek()))
   await arrangeUpdateResponse(200)
-  await page.goto('/')
+  await openManage(page)
   await expect(page.getByTestId('time-zone')).toBeVisible()
 
   await page.getByRole('button', { name: 'Add date-specific hours' }).click()
@@ -82,7 +83,7 @@ test('saves Date-Specific Hours as date rules, and a reload shows them', async (
 
   await resetStub()
   await arrangeSchedules(schedule(true, 'UTC', update!.body.rules))
-  await page.reload()
+  await openManage(page)
   await expect(page.getByLabel(`Date for date ${date}`)).toHaveValue(date)
   await expect(page.getByLabel(`Start time for date ${date}`)).toHaveValue('10:00')
   await expect(page.getByLabel(`End time for date ${date}`)).toHaveValue('12:15')
@@ -94,7 +95,7 @@ test('drops a past Date-Specific Hours entry before writing, without an error', 
     schedule(true, 'UTC', [...officeWeek(), dateRule('2020-01-01', hours('09:00', '10:00')), dateRule(future, hours('13:00', '14:00'))]),
   )
   await arrangeUpdateResponse(200)
-  await page.goto('/')
+  await openManage(page)
   await expect(page.getByLabel('Date for date 2020-01-01')).toBeVisible()
 
   await save(page)
@@ -109,7 +110,7 @@ test('drops a past Date-Specific Hours entry before writing, without an error', 
 test('shows the save-failure state when Calendly rejects the save', async ({ page }) => {
   await arrangeSchedules(schedule(true, 'UTC', officeWeek()))
   await arrangeUpdateResponse(400, { title: 'Invalid Argument', message: 'The hours are not valid.' })
-  await page.goto('/')
+  await openManage(page)
   await expect(page.getByTestId('time-zone')).toBeVisible()
 
   await save(page)
@@ -127,7 +128,7 @@ for (const [status, name] of [
   test(`shows the save-failure state when Calendly ${name} the save`, async ({ page }) => {
     await arrangeSchedules(schedule(true, 'UTC', officeWeek()))
     await arrangeUpdateResponse(status, { title: 'nope' })
-    await page.goto('/')
+    await openManage(page)
     await expect(page.getByTestId('time-zone')).toBeVisible()
 
     await save(page)
@@ -139,7 +140,7 @@ for (const [status, name] of [
 test('never overwrites a schedule that became unsupported after it was loaded', async ({ page }) => {
   await arrangeSchedules(schedule(true, 'UTC', officeWeek()))
   await arrangeUpdateResponse(200)
-  await page.goto('/')
+  await openManage(page)
   await expect(page.getByTestId('time-zone')).toBeVisible()
 
   // Someone adds a second interval to Monday in Calendly while the form is open.
@@ -161,7 +162,7 @@ test('offers no way to save a schedule that is unsupported when loaded', async (
   await arrangeSchedules(schedule(true, 'UTC', [...officeWeek(), dateRule('2026-12-25')]))
   await arrangeUpdateResponse(200)
 
-  await page.goto('/')
+  await openManage(page)
 
   await expect(page.getByText("This schedule uses hours this screen can't show. Manage it in Calendly.")).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save Availability' })).toHaveCount(0)

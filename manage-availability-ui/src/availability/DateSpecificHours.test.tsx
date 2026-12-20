@@ -169,6 +169,7 @@ describe('Manage Availability – Date-Specific Hours', () => {
         <App />
       </AvailabilityClientProvider>,
     )
+    await user.click(screen.getByRole('button', { name: 'Manage Availability' }))
     await ready()
     await user.click(screen.getByRole('switch', { name: 'Saturday' }))
     await addEntry(user, '2027-05-20')

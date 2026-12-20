@@ -202,6 +202,7 @@ describe('Manage Availability – Weekly Hours', () => {
         <App />
       </AvailabilityClientProvider>,
     )
+    await user.click(screen.getByRole('button', { name: 'Manage Availability' }))
     await ready()
     await user.click(screen.getByRole('switch', { name: 'Sunday' }))
     const start = screen.getByLabelText('Sunday start time')
