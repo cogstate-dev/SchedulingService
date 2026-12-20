@@ -293,7 +293,7 @@ describe('View Availability – navigation', () => {
     await user.click(screen.getByRole('button', { name: 'Edit availability' }))
     await user.click(await screen.findByRole('switch', { name: 'Sunday' }))
     await user.click(screen.getByRole('button', { name: 'Save Availability' }))
-    await screen.findByText('Availability saved.')
+    await screen.findByText('Working hours saved.')
 
     await user.click(screen.getByRole('button', { name: 'View availability' }))
     await ready()

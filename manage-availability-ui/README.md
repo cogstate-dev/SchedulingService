@@ -44,6 +44,7 @@ Both screens read through the same `AvailabilityClient` (`loadAvailability`, `ge
 | File | Role |
 | --- | --- |
 | `ManageAvailability.tsx` / `.css` | The screen: loading, form state (reducer), validation gate, Save Availability |
+| `saveMessage.ts` | Pure helper: the success message for a save, from what changed against the last loaded or saved availability |
 | `ViewAvailability.tsx` / `.css` | The read-only screen; `viewAvailabilityDates.ts` holds its date and time formatting and the effective hours of a date |
 | `WeeklyHours.tsx` | Presentational Weekly Hours list (Monday to Sunday) |
 | `weeklyHoursRules.ts` | Day labels and range validation |
@@ -58,7 +59,7 @@ Components depend only on `AvailabilityClient`. A SchedulingService-backed clien
 
 ## Status and follow-ups
 
-- Loading and saving are real: Manage Availability reads and writes the Configured Clinician's default Calendly Schedule through the SchedulingService (`GET` and `PUT /api/availability`). Any rejected save (invalid, rejected by Calendly, rate-limited, Calendly down, schedule became unsupported) shows the existing save-failure state; Date-Specific Hours dated before today are dropped on save. Available Meeting Times are real too (`GET /api/availability/meeting-times`): the configured event type's Calendly available times from now to 31 days ahead, in the schedule's time zone. It needs `ConfiguredClinician:EventTypeUri` (see the root README); without it, or when Calendly fails, only that section shows its error state and Retry. Do not save to a real Calendly account until the admin-token probe result is recorded.
+- Loading and saving are real: Manage Availability reads and writes the Configured Clinician's default Calendly Schedule through the SchedulingService (`GET` and `PUT /api/availability`). Any rejected save (invalid, rejected by Calendly, rate-limited, Calendly down, schedule became unsupported) shows the existing save-failure state; Date-Specific Hours dated before today are dropped on save. A successful save says what it saved, measured against the availability last loaded or saved: "Working hours saved." (Weekly Hours changed), "Date-specific hours saved." (Date-Specific Hours added, edited or removed), both sentences in one banner when both changed, and "Availability saved." when nothing changed; `saveMessage.ts` holds the comparison. Available Meeting Times are real too (`GET /api/availability/meeting-times`): the configured event type's Calendly available times from now to 31 days ahead, in the schedule's time zone. It needs `ConfiguredClinician:EventTypeUri` (see the root README); without it, or when Calendly fails, only that section shows its error state and Retry. Do not save to a real Calendly account until the admin-token probe result is recorded.
 - The service acts for one Configured Clinician; sign-in, own-data enforcement and the Clinician-to-Calendly mapping are still open.
 - The time zone is read from the Calendly Schedule and shown read-only.
 - Times are validated in 15-minute steps (`step=900`; 14:03 is flagged and blocks Save Availability). Follow-up outside this Initiative: replace the native time inputs with a Calendly-style dropdown of 15-minute slots.

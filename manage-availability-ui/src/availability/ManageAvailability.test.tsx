@@ -127,7 +127,7 @@ describe('Manage Availability – Weekly Hours', () => {
       await user.type(input, value)
     }
     await user.click(screen.getByRole('button', { name: 'Save Availability' }))
-    await screen.findByText('Availability saved.')
+    await screen.findByText('Working hours saved.')
     expect(save.mock.calls[0][0].weeklyHours[4]).toMatchObject({
       day: 'friday', start: '09:15', end: '16:45',
     })
@@ -159,7 +159,7 @@ describe('Manage Availability – Weekly Hours', () => {
     await ready()
     await user.click(screen.getByRole('switch', { name: 'Saturday' }))
     await user.click(screen.getByRole('button', { name: 'Save Availability' }))
-    expect(await screen.findByRole('status')).toHaveTextContent('Availability saved.')
+    expect(await screen.findByRole('status')).toHaveTextContent('Working hours saved.')
     expect(save).toHaveBeenCalledTimes(1)
     const sent = save.mock.calls[0][0]
     expect(sent.weeklyHours).toHaveLength(7)
@@ -209,7 +209,7 @@ describe('Manage Availability – Weekly Hours', () => {
     await user.clear(start)
     await user.type(start, '10:15')
     await user.click(screen.getByRole('button', { name: 'Save Availability' }))
-    await screen.findByText('Availability saved.')
+    await screen.findByText('Working hours saved.')
 
     await user.click(screen.getByRole('button', { name: 'Home' }))
     await user.click(screen.getByRole('button', { name: 'Manage Availability' }))

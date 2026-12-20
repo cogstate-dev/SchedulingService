@@ -77,7 +77,7 @@ describe('Manage Availability – Date-Specific Hours', () => {
     expect(screen.queryByText('No date-specific hours yet.')).not.toBeInTheDocument()
     expect(saveButton()).toBeEnabled()
     await user.click(saveButton())
-    await screen.findByText('Availability saved.')
+    await screen.findByText('Date-specific hours saved.')
     expect(save.mock.calls[0][0].dateSpecificHours).toEqual([
       { date: '2027-02-15', start: '10:30', end: '14:00' },
     ])
@@ -89,7 +89,7 @@ describe('Manage Availability – Date-Specific Hours', () => {
     await setTime(user, 'Start time for date 2027-02-15', '11:00')
     await setTime(user, 'End time for date 2027-02-15', '13:15')
     await user.click(saveButton())
-    await screen.findByText('Availability saved.')
+    await screen.findByText('Date-specific hours saved.')
     expect(save.mock.calls[0][0].dateSpecificHours).toEqual([
       { date: '2027-02-15', start: '11:00', end: '13:15' },
     ])
@@ -101,7 +101,7 @@ describe('Manage Availability – Date-Specific Hours', () => {
     await user.click(screen.getByRole('button', { name: 'Remove date 2027-02-15' }))
     expect(screen.getByText('No date-specific hours yet.')).toBeInTheDocument()
     await user.click(saveButton())
-    await screen.findByText('Availability saved.')
+    await screen.findByText('Date-specific hours saved.')
     expect(save.mock.calls[0][0].dateSpecificHours).toEqual([])
   })
 
@@ -175,7 +175,7 @@ describe('Manage Availability – Date-Specific Hours', () => {
     await addEntry(user, '2027-05-20')
     await addEntry(user, '2027-04-01')
     await user.click(saveButton())
-    await screen.findByText('Availability saved.')
+    await screen.findByText('Working hours saved. Date-specific hours saved.')
 
     expect(save).toHaveBeenCalledTimes(1)
     const sent = save.mock.calls[0][0]

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useState } from 'react'
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { UnsupportedScheduleError } from './availabilityErrors'
 import { useAvailabilityClient } from './clientContext'
 import type { Availability, Day, TimeOfDay } from './types'
@@ -12,6 +12,7 @@ import {
 import type { DateSpecificHoursDraft } from './dateSpecificHoursRules'
 import { MeetingTimes } from './MeetingTimes'
 import { WeeklyHours } from './WeeklyHours'
+import { saveSuccessMessage } from './saveMessage'
 import { validateWeeklyHours } from './weeklyHoursRules'
 import './ManageAvailability.css'
 
@@ -103,12 +104,16 @@ export function ManageAvailability({ onView }: Props = {}) {
   const [loadAttempt, setLoadAttempt] = useState(0)
   // Bumped after each successful save so Available Meeting Times refetches.
   const [meetingTimesRefresh, setMeetingTimesRefresh] = useState(0)
+  // The availability last loaded or last saved; the success message names what differs from it.
+  const baseline = useRef<Availability | null>(null)
+  const [successMessage, setSuccessMessage] = useState('Availability saved.')
 
   useEffect(() => {
     let cancelled = false
     client.loadAvailability().then(
       (availability) => {
         if (cancelled) return
+        baseline.current = toAvailability(toDraft(availability))
         dispatch({ type: 'loaded', availability })
         setLoadState('ready')
       },
@@ -137,7 +142,12 @@ export function ManageAvailability({ onView }: Props = {}) {
     if (!draft || hasErrors) return
     setSaveState('saving')
     try {
-      await client.saveAvailability(toAvailability(draft))
+      const toSave = toAvailability(draft)
+      await client.saveAvailability(toSave)
+      setSuccessMessage(
+        baseline.current ? saveSuccessMessage(baseline.current, toSave) : 'Availability saved.',
+      )
+      baseline.current = toSave
       setSaveState('success')
       setMeetingTimesRefresh((n) => n + 1)
     } catch {
@@ -171,7 +181,7 @@ export function ManageAvailability({ onView }: Props = {}) {
       <div aria-live="polite">
         {saveState === 'success' && (
           <p role="status" className="banner success">
-            Availability saved.
+            {successMessage}
           </p>
         )}
         {saveState === 'error' && (

@@ -1,0 +1,76 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "008"
+title: "Show \"Working hours saved.\" and \"Date-specific hours saved.\" after Save Availability"
+type: implementation
+mode: autonomous
+dependencies: ["004", "006"]
+status: done
+
+goal: >-
+  After a successful Save Availability, Manage Availability shows a success
+  message naming what was saved, in place of the generic "Availability
+  saved.": "Working hours saved." when only Weekly Hours changed,
+  "Date-specific hours saved." when only Date-Specific Hours changed (added,
+  edited or removed), both sentences in the one success banner ("Working
+  hours saved. Date-specific hours saved.") when both changed, and
+  "Availability saved." when nothing changed. This meets the Initiative's two
+  POC save criteria, whose save and override behavior Tasks 004 and 006
+  already deliver.
+instructions: |
+  Settled at planning (Owner, 2026-12-20), not to be re-decided:
+
+  1. **What changed.** Compare the draft being saved with the availability
+     last loaded or last successfully saved (the baseline): any difference in
+     the seven Weekly Hours days counts as a Weekly Hours change; any added,
+     edited or removed Date-Specific Hours entry counts as a Date-Specific
+     Hours change. After a successful save the saved values become the new
+     baseline, so a second Save with no edits shows "Availability saved."
+     Compare in the shape sent to `saveAvailability`, so edits that cancel
+     out are not counted.
+  2. **Messages.** Exactly the four texts in the goal, in the existing
+     `role="status"` success banner. Wording of the failure banner, the
+     disabled-Save rules and every other behavior stay as they are; do not
+     disable Save when nothing changed.
+  3. **Scope.** UI only, in `ManageAvailability.tsx` (a small pure helper for
+     the comparison is fine). No change to the SchedulingService, the API,
+     the `AvailabilityClient` interface or View Availability.
+  4. **Tests.** Component tests for all four message cases, including that
+     the baseline moves after a successful save, and that a failed save shows
+     no success message. Update existing component and Playwright tests that
+     assert "Availability saved." to the message for the change they make.
+     Playwright scenarios against the real SchedulingService with stubbed
+     Calendly: change a weekday's hours and save → "Working hours saved." and
+     the hours persist after reload; add a Date-Specific Hours entry and save
+     → "Date-specific hours saved." and, after reload, View Availability's
+     "Next 14 days" shows that date overridden while other days keep their
+     Weekly Hours.
+  5. No save against a real Calendly account (Initiative constraint).
+  6. Update `manage-availability-ui/README.md` where it describes the save
+     message; record outputs.
+skills: []
+acceptance:
+  - "After a successful save Manage Availability shows \"Working hours saved.\" when only Weekly Hours changed, \"Date-specific hours saved.\" when only Date-Specific Hours changed, \"Working hours saved. Date-specific hours saved.\" in one banner when both changed, and \"Availability saved.\" when nothing changed, measured against the last loaded or saved availability."
+  - "A failed save shows the existing failure banner and no success message; no other Manage Availability behavior changes, and the SchedulingService, API and `AvailabilityClient` interface are unchanged."
+  - "Component tests cover the four message cases and the baseline moving after a successful save; existing tests are updated to the new messages."
+  - "Playwright scenarios pass against the real SchedulingService with stubbed Calendly: a weekday's hours saved with \"Working hours saved.\" and shown after reload; a Date-Specific Hours entry saved with \"Date-specific hours saved.\" and shown after reload as overriding only that date in View Availability's \"Next 14 days\"."
+  - "`npm test`, `npm run lint`, `npm run build` and `npm run test:e2e` in `manage-availability-ui/` pass, and the app README reflects the messages."
+
+references:
+  - path: .enki/initiatives/clinician-availability-integration/initiative.yml
+    summary: The two POC save criteria and their exact success messages.
+  - path: manage-availability-ui/src/availability/ManageAvailability.tsx
+    summary: Save flow, SaveState and the current "Availability saved." banner.
+  - path: .enki/initiatives/clinician-availability-integration/tasks/004-save-availability.yml
+    summary: Outputs locate the save Playwright spec and stub helpers.
+  - path: .enki/initiatives/clinician-availability-integration/tasks/006-view-availability-screen.yml
+    summary: Outputs locate View Availability's Next 14 days, its e2e spec and the openManage navigation helper.
+outputs:
+  - path: manage-availability-ui/src/availability/saveMessage.ts
+    summary: Pure helper comparing the saved availability with the baseline (last loaded or saved, both in the shape sent to saveAvailability) and returning one of the four messages. Used by ManageAvailability.tsx, which keeps the baseline in a ref and moves it after each successful save; a failed save shows only the failure banner.
+  - path: manage-availability-ui/src/availability/saveMessage.test.tsx
+    summary: Component tests for the four message cases, edits that cancel out, the baseline moving after a save, and a failed save showing no success message. Existing component tests (ManageAvailability, DateSpecificHours, ViewAvailability) updated to the message for the change they make.
+  - path: manage-availability-ui/e2e/saveAvailability.spec.ts
+    summary: Weekly Hours scenario asserts "Working hours saved."; Date-Specific Hours scenario asserts "Date-specific hours saved." and, after reload, View Availability Next 14 days shows only that date overridden. Run with E2E_BROWSER_CHANNEL=msedge because Playwright Chromium is not installed here.
+  - path: manage-availability-ui/README.md
+    summary: Describes the four save messages and saveMessage.ts.

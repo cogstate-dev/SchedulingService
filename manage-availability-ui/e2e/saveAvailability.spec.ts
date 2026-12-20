@@ -20,6 +20,8 @@ import { openManage } from './navigation.ts'
 test.beforeEach(resetStub)
 
 const SAVED = 'Availability saved.'
+const WORKING_SAVED = 'Working hours saved.'
+const DATE_SAVED = 'Date-specific hours saved.'
 const SAVE_FAILED = 'Availability could not be saved. Please try again.'
 
 const save = (page: Page) => page.getByRole('button', { name: 'Save Availability' }).click()
@@ -36,7 +38,7 @@ test('saves a Weekly Hours change to the default schedule, and a reload shows it
   await page.getByLabel('Saturday start time').fill('10:00')
   await page.getByLabel('Saturday end time').fill('12:00')
   await save(page)
-  await expect(page.getByText(SAVED)).toBeVisible()
+  await expect(page.getByText(WORKING_SAVED)).toBeVisible()
 
   const [update, ...others] = await receivedUpdates()
   expect(others).toHaveLength(0)
@@ -74,7 +76,7 @@ test('saves Date-Specific Hours as date rules, and a reload shows them', async (
   await page.getByLabel(`Start time for date ${date}`).fill('10:00')
   await page.getByLabel(`End time for date ${date}`).fill('12:15')
   await save(page)
-  await expect(page.getByText(SAVED)).toBeVisible()
+  await expect(page.getByText(DATE_SAVED)).toBeVisible()
 
   const [update] = await receivedUpdates()
   expect(update?.body.rules).toHaveLength(8)
@@ -87,6 +89,15 @@ test('saves Date-Specific Hours as date rules, and a reload shows them', async (
   await expect(page.getByLabel(`Date for date ${date}`)).toHaveValue(date)
   await expect(page.getByLabel(`Start time for date ${date}`)).toHaveValue('10:00')
   await expect(page.getByLabel(`End time for date ${date}`)).toHaveValue('12:15')
+
+  // View Availability shows only that date overridden; every other day keeps its Weekly Hours.
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'View Availability' }).click()
+  const next = page.getByRole('region', { name: 'Next 14 days' })
+  await expect(next.getByRole('listitem')).toHaveCount(14)
+  await expect(next.getByText('Date-specific', { exact: true })).toHaveCount(1)
+  const overridden = next.getByRole('listitem').nth(10)
+  await expect(overridden).toContainText('Date-specific')
+  await expect(overridden).toContainText(/10:00\sAM\s–\s12:15\sPM/)
 })
 
 test('drops a past Date-Specific Hours entry before writing, without an error', async ({ page }) => {
