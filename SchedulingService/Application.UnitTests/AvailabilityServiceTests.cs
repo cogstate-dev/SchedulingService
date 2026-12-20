@@ -17,7 +17,7 @@ public class AvailabilityServiceTests
     public async Task Loads_the_availability_of_the_current_clinician()
     {
         var calendly = new FakeCalendlyClient { Availability = SampleAvailability() };
-        var service = new AvailabilityService(new FakeCurrentClinician("https://api.calendly.com/users/ME"), calendly);
+        var service = new AvailabilityService(new FakeCurrentClinician("https://api.calendly.com/users/ME"), calendly, TimeProvider.System);
 
         var result = await service.LoadAsync(CancellationToken.None);
 
@@ -30,7 +30,7 @@ public class AvailabilityServiceTests
     public async Task Calendly_failures_reach_the_caller_unchanged(Exception failure)
     {
         var calendly = new FakeCalendlyClient { Failure = failure };
-        var service = new AvailabilityService(new FakeCurrentClinician(), calendly);
+        var service = new AvailabilityService(new FakeCurrentClinician(), calendly, TimeProvider.System);
 
         var thrown = await Assert.ThrowsAsync(failure.GetType(), () => service.LoadAsync(CancellationToken.None));
 

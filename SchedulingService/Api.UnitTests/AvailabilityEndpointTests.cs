@@ -121,3 +121,167 @@ public sealed class AvailabilityEndpointTests : IDisposable
         Assert.DoesNotContain("secret-token-value", await response.Content.ReadAsStringAsync());
     }
 }
+
+public sealed class SaveAvailabilityEndpointTests : IDisposable
+{
+    private readonly FakeCalendlyClient _calendly = new();
+    private readonly WebApplicationFactory<Program> _factory;
+
+    public SaveAvailabilityEndpointTests()
+    {
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host => host.ConfigureServices(services =>
+        {
+            services.RemoveAll<ICalendlyClient>();
+            services.AddSingleton<ICalendlyClient>(_calendly);
+            services.RemoveAll<ICurrentClinician>();
+            services.AddSingleton<ICurrentClinician>(new FakeCurrentClinician());
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(new FakeClock(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero)));
+        }));
+    }
+
+    public void Dispose() => _factory.Dispose();
+
+    private static readonly string[] Days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+
+    private static object Week(Func<string, object>? day = null) =>
+        Days.Select(d => day?.Invoke(d) ?? new { day = d, enabled = d != "saturday" && d != "sunday", start = "09:00", end = "17:00" }).ToArray();
+
+    private static StringContent Json(object body) =>
+        new(JsonSerializer.Serialize(body), System.Text.Encoding.UTF8, "application/json");
+
+    private Task<HttpResponseMessage> Put(object body) => _factory.CreateClient().PutAsync("/api/availability", Json(body));
+
+    private static async Task<JsonElement> Problem(HttpResponseMessage response)
+    {
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        return JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.Clone();
+    }
+
+    [Fact]
+    public async Task A_valid_save_answers_204_and_writes_the_hours_in_the_schedules_time_zone()
+    {
+        var response = await Put(new
+        {
+            timeZone = "Asia/Tokyo",
+            weeklyHours = Week(),
+            dateSpecificHours = new[] { new { date = "2026-12-24", start = "10:00", end = "12:00" } },
+        });
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var (_, written) = Assert.Single(_calendly.Written);
+        Assert.Equal("UTC", written.TimeZone);
+        Assert.Equal(5, written.WeeklyHours.Count(d => d.Enabled));
+        Assert.Equal(new DateOnly(2026, 12, 24), Assert.Single(written.DateSpecificHours).Date);
+    }
+
+    [Fact]
+    public async Task A_disabled_day_needs_no_valid_times()
+    {
+        var response = await Put(new
+        {
+            weeklyHours = Week(d => new { day = d, enabled = false, start = "", end = "" }),
+            dateSpecificHours = Array.Empty<object>(),
+        });
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.DoesNotContain(Assert.Single(_calendly.Written).Availability.WeeklyHours, d => d.Enabled);
+    }
+
+    [Fact]
+    public async Task An_unsupported_schedule_answers_409_with_the_stable_type_and_writes_nothing()
+    {
+        _calendly.Failure = new UnsupportedScheduleException("Monday has more than one interval.");
+
+        var response = await Put(new { weeklyHours = Week(), dateSpecificHours = Array.Empty<object>() });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("urn:ctop:scheduling:unsupported-schedule", (await Problem(response)).GetProperty("type").GetString());
+        Assert.Empty(_calendly.Written);
+    }
+
+    public static TheoryData<string, object, string> InvalidPayloads() => new()
+    {
+        { "six days", new { weeklyHours = Week().As<object[]>().Take(6).ToArray(), dateSpecificHours = Array.Empty<object>() }, "weeklyHours" },
+        { "a repeated day", new { weeklyHours = Week(d => new { day = "monday", enabled = true, start = "09:00", end = "17:00" }), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[1].day" },
+        { "an unknown day", new { weeklyHours = Week(d => new { day = d == "friday" ? "funday" : d, enabled = true, start = "09:00", end = "17:00" }), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[4].day" },
+        { "start not before end", new { weeklyHours = Week(d => new { day = d, enabled = true, start = "17:00", end = "09:00" }), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[0].end" },
+        { "an unreadable time", new { weeklyHours = Week(d => new { day = d, enabled = true, start = "9am", end = "17:00" }), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[0].start" },
+        { "a repeated date", new { weeklyHours = Week(), dateSpecificHours = new[] { new { date = "2026-12-24", start = "10:00", end = "11:00" }, new { date = "2026-12-24", start = "12:00", end = "13:00" } } }, "dateSpecificHours[1].date" },
+        { "a date that is not a date", new { weeklyHours = Week(), dateSpecificHours = new[] { new { date = "2026-02-30", start = "10:00", end = "11:00" } } }, "dateSpecificHours[0].date" },
+        { "date hours not in order", new { weeklyHours = Week(), dateSpecificHours = new[] { new { date = "2026-12-24", start = "12:00", end = "11:00" } } }, "dateSpecificHours[0].end" },
+        { "no body fields", new { }, "weeklyHours" },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidPayloads))]
+    public async Task Invalid_payloads_answer_422_with_field_errors_and_write_nothing(string _, object body, string field)
+    {
+        var response = await Put(body);
+
+        Assert.Equal((HttpStatusCode)422, response.StatusCode);
+        var problem = await Problem(response);
+        Assert.Equal(422, problem.GetProperty("status").GetInt32());
+        Assert.True(problem.GetProperty("errors").TryGetProperty(field, out var messages), $"no error for {field}");
+        Assert.NotEmpty(messages.EnumerateArray());
+        Assert.Empty(_calendly.Written);
+        Assert.Empty(_calendly.Requested);
+    }
+
+    [Fact]
+    public async Task A_body_that_is_not_json_answers_400_problem()
+    {
+        var response = await _factory.CreateClient().PutAsync(
+            "/api/availability", new StringContent("{not json", System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(400, (await Problem(response)).GetProperty("status").GetInt32());
+    }
+
+    [Fact]
+    public async Task An_empty_body_answers_422_with_field_errors()
+    {
+        var response = await _factory.CreateClient().PutAsync("/api/availability", new StringContent("", System.Text.Encoding.UTF8, "application/json"));
+
+        Assert.Equal((HttpStatusCode)422, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Calendly_rejection_answers_422_with_its_message_in_detail()
+    {
+        _calendly.WriteFailure = new CalendlyRejectedException("The date rule is invalid.");
+
+        var response = await Put(new { weeklyHours = Week(), dateSpecificHours = Array.Empty<object>() });
+
+        Assert.Equal((HttpStatusCode)422, response.StatusCode);
+        Assert.Equal("The date rule is invalid.", (await Problem(response)).GetProperty("detail").GetString());
+    }
+
+    [Fact]
+    public async Task Calendly_failure_answers_502_problem()
+    {
+        _calendly.WriteFailure = new CalendlyUnavailableException("Calendly answered 403.");
+
+        var response = await Put(new { weeklyHours = Week(), dateSpecificHours = Array.Empty<object>() });
+
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        await Problem(response);
+    }
+
+    [Fact]
+    public async Task Calendly_rate_limit_answers_429_with_retry_after()
+    {
+        _calendly.WriteFailure = new CalendlyRateLimitedException("12");
+
+        var response = await Put(new { weeklyHours = Week(), dateSpecificHours = Array.Empty<object>() });
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        Assert.Equal("12", Assert.Single(response.Headers.GetValues("Retry-After")));
+        await Problem(response);
+    }
+}
+
+file static class ObjectExtensions
+{
+    public static T As<T>(this object value) => (T)value;
+}

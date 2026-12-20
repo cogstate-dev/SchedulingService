@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
@@ -16,14 +17,42 @@ public sealed class CalendlyClient(HttpClient http, IOptions<CalendlyOptions> op
 {
     private const int MaxPages = 10;
 
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
+    {
+        // A "wday" rule must not carry a date and a "date" rule must not carry a weekday.
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
 
     public async Task<Availability> GetDefaultAvailabilityAsync(Clinician clinician, CancellationToken cancellationToken)
     {
-        var schedules = await ListSchedulesAsync(clinician.CalendlyUserUri, cancellationToken);
-        var schedule = CalendlyScheduleTranslator.ChooseDefault(schedules)
-            ?? throw new NoDefaultScheduleException();
+        var schedule = await GetDefaultScheduleAsync(clinician, cancellationToken);
         return CalendlyScheduleTranslator.Translate(schedule);
+    }
+
+    public async Task<ScheduleReference> FindDefaultScheduleForWriteAsync(Clinician clinician, CancellationToken cancellationToken)
+    {
+        var schedule = await GetDefaultScheduleAsync(clinician, cancellationToken);
+        // The same check as for reading: a schedule that cannot be shown without loss is never overwritten.
+        var availability = CalendlyScheduleTranslator.Translate(schedule);
+        if (string.IsNullOrWhiteSpace(schedule.Uri))
+        {
+            throw new CalendlyUnavailableException("Calendly sent a schedule without a uri.");
+        }
+
+        return new ScheduleReference(schedule.Uri, availability.TimeZone);
+    }
+
+    public async Task ReplaceScheduleAsync(ScheduleReference schedule, Availability availability, CancellationToken cancellationToken)
+    {
+        var uuid = schedule.Uri.TrimEnd('/').Split('/')[^1];
+        var body = new UpdateRequest(availability.TimeZone, ScheduleRuleBuilder.Build(availability));
+        await SendAsync(HttpMethod.Patch, $"user_availability_schedules/{Uri.EscapeDataString(uuid)}", body, cancellationToken);
+    }
+
+    private async Task<CalendlySchedule> GetDefaultScheduleAsync(Clinician clinician, CancellationToken cancellationToken)
+    {
+        var schedules = await ListSchedulesAsync(clinician.CalendlyUserUri, cancellationToken);
+        return CalendlyScheduleTranslator.ChooseDefault(schedules) ?? throw new NoDefaultScheduleException();
     }
 
     private async Task<List<CalendlySchedule>> ListSchedulesAsync(string userUri, CancellationToken cancellationToken)
@@ -32,7 +61,22 @@ public sealed class CalendlyClient(HttpClient http, IOptions<CalendlyOptions> op
         string? next = $"user_availability_schedules?user={Uri.EscapeDataString(userUri)}";
         for (var page = 0; next is not null && page < MaxPages; page++)
         {
-            var body = await SendAsync(next, cancellationToken);
+            var text = await SendAsync(HttpMethod.Get, next, null, cancellationToken);
+            ListResponse? body;
+            try
+            {
+                body = JsonSerializer.Deserialize<ListResponse>(text, Json);
+            }
+            catch (JsonException ex)
+            {
+                throw new CalendlyUnavailableException("Calendly sent a response that could not be read.", ex);
+            }
+
+            if (body is null)
+            {
+                throw new CalendlyUnavailableException("Calendly sent an empty response.");
+            }
+
             schedules.AddRange((body.Collection ?? []).Select(ToSchedule));
             next = body.Pagination?.NextPage;
         }
@@ -40,15 +84,21 @@ public sealed class CalendlyClient(HttpClient http, IOptions<CalendlyOptions> op
         return schedules;
     }
 
-    private async Task<ListResponse> SendAsync(string requestUri, CancellationToken cancellationToken)
+    /// <summary>Sends one authorised request and returns the response text, or throws the matching Application exception.</summary>
+    private async Task<string> SendAsync(HttpMethod method, string requestUri, object? body, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(options.Value.AccessToken))
         {
             throw new InvalidOperationException("Calendly:AccessToken is not configured.");
         }
 
-        using var request = new HttpRequestMessage(HttpMethod.Get, requestUri);
+        using var request = new HttpRequestMessage(method, requestUri);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Value.AccessToken);
+        if (body is not null)
+        {
+            request.Content = JsonContent.Create(body, options: Json);
+        }
+
         try
         {
             using var response = await http.SendAsync(request, cancellationToken);
@@ -58,27 +108,52 @@ public sealed class CalendlyClient(HttpClient http, IOptions<CalendlyOptions> op
                 throw new CalendlyRateLimitedException(retryAfter);
             }
 
+            var text = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (response.StatusCode == HttpStatusCode.BadRequest && method == HttpMethod.Patch)
+            {
+                throw new CalendlyRejectedException(ExplanationIn(text));
+            }
+
             if (!response.IsSuccessStatusCode)
             {
                 throw new CalendlyUnavailableException($"Calendly answered {(int)response.StatusCode}.");
             }
 
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            var body = await JsonSerializer.DeserializeAsync<ListResponse>(stream, Json, cancellationToken);
-            return body ?? throw new CalendlyUnavailableException("Calendly sent an empty response.");
+            return text;
         }
         catch (HttpRequestException ex)
         {
             throw new CalendlyUnavailableException("Calendly could not be reached.", ex);
         }
-        catch (JsonException ex)
-        {
-            throw new CalendlyUnavailableException("Calendly sent a response that could not be read.", ex);
-        }
         catch (OperationCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             throw new CalendlyUnavailableException("Calendly did not answer in time.", ex);
         }
+    }
+
+    /// <summary>Calendly's own explanation of a 400: its "message", else its "title".</summary>
+    private static string ExplanationIn(string text)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            foreach (var name in new[] { "message", "title" })
+            {
+                if (doc.RootElement.ValueKind == JsonValueKind.Object
+                    && doc.RootElement.TryGetProperty(name, out var value)
+                    && value.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(value.GetString()))
+                {
+                    return value.GetString()!;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Not JSON; fall through to the generic explanation.
+        }
+
+        return "Calendly rejected the hours.";
     }
 
     private static CalendlySchedule ToSchedule(ScheduleDto s) => new(
@@ -91,6 +166,8 @@ public sealed class CalendlyClient(HttpClient http, IOptions<CalendlyOptions> op
             r.Wday,
             r.Date,
             (r.Intervals ?? []).Select(i => new CalendlyInterval(i.From, i.To)).ToList())).ToList());
+
+    private sealed record UpdateRequest(string Timezone, IReadOnlyList<CalendlyRule> Rules);
 
     private sealed record ListResponse(List<ScheduleDto>? Collection, PaginationDto? Pagination);
 

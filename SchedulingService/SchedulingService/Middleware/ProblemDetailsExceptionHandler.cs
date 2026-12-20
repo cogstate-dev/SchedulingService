@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using SchedulingService.Application.Exceptions;
+using SchedulingService.Domain.Exceptions;
 
 namespace SchedulingService.Api.Middleware;
 
@@ -20,6 +21,9 @@ public sealed class ProblemDetailsExceptionHandler(ILogger<ProblemDetailsExcepti
 
         var (status, title, detail, type) = exception switch
         {
+            BadHttpRequestException => (400, "Bad request", "The request body could not be read as availability.", null),
+            InvalidAvailabilityException ex => (422, "Invalid availability", ex.Message, null),
+            CalendlyRejectedException ex => (422, "Calendly rejected the hours", ex.Message, null),
             NoDefaultScheduleException => (404, "No Calendly Schedule", "There is no Calendly Schedule for this Clinician.", null),
             UnsupportedScheduleException => (
                 409,

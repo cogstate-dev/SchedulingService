@@ -55,6 +55,31 @@ public sealed class CalendlyStub : IDisposable
             .Select(e => (e.RequestMessage!.RawQuery ?? "", AuthorizationOf(e.RequestMessage)))
             .ToList();
 
+
+    /// <summary>Answers schedule update (PATCH) requests for any schedule.</summary>
+    public void RespondToUpdate(int status, string? body = null, IDictionary<string, string>? headers = null)
+    {
+        var response = Response.Create().WithStatusCode(status);
+        if (body is not null)
+        {
+            response = response.WithHeader("Content-Type", "application/json").WithBody(body);
+        }
+
+        foreach (var (name, value) in headers ?? new Dictionary<string, string>())
+        {
+            response = response.WithHeader(name, value);
+        }
+
+        _server.Given(Request.Create().WithPath("/user_availability_schedules/*").UsingPatch()).RespondWith(response);
+    }
+
+    /// <summary>The path, JSON body and Authorization header of every schedule update (PATCH) received so far.</summary>
+    public IReadOnlyList<(string Path, string Body, string? Authorization)> ScheduleUpdates() =>
+        _server.LogEntries
+            .Where(e => string.Equals(e.RequestMessage?.Method, "PATCH", StringComparison.OrdinalIgnoreCase))
+            .Select(e => (e.RequestMessage!.Path, e.RequestMessage.Body ?? "", AuthorizationOf(e.RequestMessage)))
+            .ToList();
+
     private static string? AuthorizationOf(WireMock.IRequestMessage request) =>
         request.Headers is not null && request.Headers.TryGetValue("Authorization", out var values)
             ? values.FirstOrDefault()

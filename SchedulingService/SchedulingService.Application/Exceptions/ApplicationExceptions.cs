@@ -24,3 +24,7 @@ public sealed class CalendlyRateLimitedException(string? retryAfter)
 {
     public string? RetryAfter { get; } = retryAfter;
 }
+
+/// <summary>Calendly answered 400: it rejected the rules sent. <see cref="Exception.Message"/> is Calendly's own explanation.</summary>
+public sealed class CalendlyRejectedException(string message) : Exception(message);
+

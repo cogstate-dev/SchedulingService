@@ -13,6 +13,18 @@ public static class AvailabilityEndpoints
     {
         routes.MapGet("/api/availability", async (AvailabilityService service, CancellationToken ct) =>
             Results.Ok(ToResponse(await service.LoadAsync(ct))));
+
+        routes.MapPut("/api/availability", async (SaveAvailabilityRequest? request, AvailabilityService service, CancellationToken ct) =>
+        {
+            var (availability, errors) = (request ?? new SaveAvailabilityRequest(null, null, null)).Validate();
+            if (availability is null)
+            {
+                return Results.ValidationProblem(errors, statusCode: StatusCodes.Status422UnprocessableEntity);
+            }
+
+            await service.SaveAsync(availability, ct);
+            return Results.NoContent();
+        });
         return routes;
     }
 

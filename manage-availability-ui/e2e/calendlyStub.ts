@@ -43,8 +43,11 @@ async function admin(path: string, init: RequestInit) {
   if (!response.ok) throw new Error(`Stub admin ${path} answered ${response.status}`)
 }
 
-/** Forgets every arranged response; the stub then answers 404 to everything. */
-export const resetStub = () => admin('/mappings', { method: 'DELETE' })
+/** Forgets every arranged response and received request; the stub then answers 404 to everything. */
+export const resetStub = async () => {
+  await admin('/mappings', { method: 'DELETE' })
+  await admin('/requests', { method: 'DELETE' })
+}
 
 /** Makes the stub answer the schedule list request with this status, body and headers. */
 export const arrangeSchedulesResponse = (status: number, body: unknown, headers: Record<string, string> = {}) =>
@@ -63,3 +66,37 @@ export const arrangeSchedulesResponse = (status: number, body: unknown, headers:
 
 export const arrangeSchedules = (...schedules: ReturnType<typeof schedule>[]) =>
   arrangeSchedulesResponse(200, { collection: schedules, pagination: { count: schedules.length } })
+
+/** Makes the stub answer schedule updates (PATCH) for any schedule with this status and body. */
+export const arrangeUpdateResponse = (status: number, body: unknown = {}) =>
+  admin('/mappings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      Request: { Path: '/user_availability_schedules/*', Methods: ['PATCH'] },
+      Response: { StatusCode: status, Headers: { 'Content-Type': 'application/json' }, BodyAsJson: body },
+    }),
+  })
+
+export interface ScheduleUpdate {
+  path: string
+  body: { timezone: string; rules: Rule[] }
+}
+
+/** The schedule updates (PATCH) the stub has received since the last reset, oldest first. */
+export async function receivedUpdates(): Promise<ScheduleUpdate[]> {
+  const response = await fetch(`${ADMIN}/requests`)
+  if (!response.ok) throw new Error(`Stub admin /requests answered ${response.status}`)
+  const entries = (await response.json()) as { Request: { Method: string; Path: string; Body?: string } }[]
+  return entries
+    .filter((e) => e.Request.Method === 'PATCH')
+    .reverse()
+    .map((e) => ({ path: e.Request.Path, body: JSON.parse(e.Request.Body ?? '{}') }))
+}
+
+/** Today's date, and a date `days` later, as "YYYY-MM-DD" in UTC (the schedules in these tests use UTC). */
+export function utcDate(days = 0): string {
+  const d = new Date()
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}

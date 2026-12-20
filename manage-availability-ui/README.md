@@ -50,7 +50,7 @@ Components depend only on `AvailabilityClient`. A SchedulingService-backed clien
 
 ## Status and follow-ups
 
-- Loading is real: Manage Availability reads the Configured Clinician's default Calendly Schedule through the SchedulingService. Saving (`PUT /api/availability`) and Available Meeting Times (`GET /api/availability/meeting-times`) are not built in the service yet, so those show their existing error states until the later Tasks add them.
+- Loading and saving are real: Manage Availability reads and writes the Configured Clinician's default Calendly Schedule through the SchedulingService (`GET` and `PUT /api/availability`). Any rejected save (invalid, rejected by Calendly, rate-limited, Calendly down, schedule became unsupported) shows the existing save-failure state; Date-Specific Hours dated before today are dropped on save. Available Meeting Times (`GET /api/availability/meeting-times`) is not built in the service yet, so it shows its existing error state until a later Task adds it. Do not save to a real Calendly account until the admin-token probe result is recorded.
 - The service acts for one Configured Clinician; sign-in, own-data enforcement and the Clinician-to-Calendly mapping are still open.
 - The time zone is read from the Calendly Schedule and shown read-only.
 - Times are validated in 15-minute steps (`step=900`; 14:03 is flagged and blocks Save Availability). Follow-up outside this Initiative: replace the native time inputs with a Calendly-style dropdown of 15-minute slots.

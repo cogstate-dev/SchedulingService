@@ -15,6 +15,7 @@ public static class DependencyInjection
         services.Configure<ConfiguredClinicianOptions>(configuration.GetSection(ConfiguredClinicianOptions.SectionName));
 
         services.AddSingleton<ICurrentClinician, ConfiguredCurrentClinician>();
+        services.AddSingleton(TimeProvider.System);
         services.AddHttpClient<ICalendlyClient, CalendlyClient>((provider, client) =>
         {
             var baseUrl = provider.GetRequiredService<IOptions<CalendlyOptions>>().Value.BaseUrl;

@@ -41,6 +41,22 @@ npm run dev                                                                     
 | 429 | Calendly rate-limited the request (its `Retry-After` is passed through) |
 | 502 | Calendly could not be reached or answered 401, 403 or 5xx |
 
+`PUT /api/availability` saves the whole `Availability` (Save Availability replaces everything) and answers 204. The service re-reads the Clinician's default Calendly Schedule, then `PATCH`es it with seven `wday` rules (a disabled day has empty `intervals`) and one `date` rule per Date-Specific Hours entry. Calendly replaces the schedule's whole rule set, so rules not in the payload are dropped. Things to know:
+
+- The schedule keeps its own time zone; a `timeZone` sent by the client is ignored.
+- Date-Specific Hours dated before today **in the schedule's time zone** are dropped before writing (Calendly rejects past dates); this is not an error.
+- A schedule the application cannot represent (see 409 above) is never overwritten: the PUT answers 409 and no `PATCH` is sent.
+- Real-account verification of saving is pending the admin-token probe (Task 007); until it is recorded, do not save to a real Calendly account. Stubbed tests are unaffected.
+
+Save failures, also `application/problem+json`:
+
+| Status | When |
+| --- | --- |
+| 400 | The body is not JSON |
+| 422 with `errors` (field to messages, e.g. `weeklyHours[0].end`) | The payload is invalid: not seven distinct days, a time not as `HH:mm`, start not before end, an unreal or repeated date |
+| 422 with Calendly's message in `detail` | Calendly answered 400 to the update |
+| 409, 429, 502 | As for `GET`, including 404 when there is no default schedule |
+
 `GET /health` answers 200 when the service is up.
 
 ### Tests
@@ -50,4 +66,4 @@ cd SchedulingService
 dotnet test SchedulingService.slnx
 ```
 
-Domain and Application tests use a fake `ICalendlyClient`; Infrastructure integration tests run the real Calendly client against a stub Calendly HTTP server (WireMock.Net, in `TestSupport`). The same stub runs for the Playwright end-to-end tests of the UI; see `manage-availability-ui/README.md`.
+Domain and Application tests use a fake `ICalendlyClient` (including past-date filtering at the time-zone day boundary); Infrastructure integration tests run the real Calendly client against a stub Calendly HTTP server (WireMock.Net, in `TestSupport`) and assert the exact `PATCH` body. The same stub runs for the Playwright end-to-end tests of the UI; see `manage-availability-ui/README.md`.

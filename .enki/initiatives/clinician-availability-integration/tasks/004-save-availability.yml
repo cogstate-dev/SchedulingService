@@ -5,7 +5,7 @@ title: "Save Availability end to end"
 type: implementation
 mode: autonomous
 dependencies: ["003"]
-status: todo
+status: done
 
 goal: >-
   Save Availability on Manage Availability writes the configured Clinician's
@@ -69,4 +69,20 @@ references:
     summary: Its outputs record the admin-token probe result that gates real-account save verification (not a dependency).
   - path: manage-availability-ui/src/availability/ManageAvailability.tsx
     summary: Existing save flow and save-failure state.
-outputs: []
+outputs:
+  - path: SchedulingService/SchedulingService.Application/Services/AvailabilityService.cs
+    summary: SaveAsync use case, plus PastDateFilter.cs (today in the schedule's time zone; drops earlier Date-Specific Hours). ICalendlyClient gains FindDefaultScheduleForWriteAsync and ReplaceScheduleAsync; ScheduleReference and CalendlyRejectedException added.
+  - path: SchedulingService/SchedulingService.Infrastructure/Calendly/ScheduleRuleBuilder.cs
+    summary: Builds the seven wday rules (disabled day has empty intervals, never a date) plus one date rule per entry; CalendlyClient PATCHes them with the schedule's own timezone and maps 400 to a rejection, 429 and other failures as before. The unsupported guard reuses CalendlyScheduleTranslator.
+  - path: SchedulingService/SchedulingService/Endpoints/SaveAvailabilityRequest.cs
+    summary: PUT /api/availability (204) and its field-level validation (422 with errors); ProblemDetailsExceptionHandler adds 400 (bad body) and 422 (Calendly rejection, invalid availability).
+  - path: SchedulingService/TestSupport/CalendlyStub.cs
+    summary: Stub gains RespondToUpdate and ScheduleUpdates (PATCH); FakeCalendlyClient gains write support; FakeClock added.
+  - path: SchedulingService/Infrastructure.IntegrationTests/SaveAvailabilityTests.cs
+    summary: Asserts the exact PATCH body against the stub, no PATCH for unsupported or missing schedules, and error mapping.
+  - path: manage-availability-ui/e2e/saveAvailability.spec.ts
+    summary: Playwright scenarios (helpers added to e2e/calendlyStub.ts): Weekly Hours saved and reloaded, Date-Specific Hours saved and reloaded, past date dropped, Calendly rejects or fails the save, schedule turning unsupported never overwritten. No UI source change was needed; HttpAvailabilityClient.saveAvailability and the save-failure state from Task 003 already covered it.
+  - path: README.md
+    summary: PUT contract, save error table and the real-account caveat; manage-availability-ui/README.md status updated.
+  - path: .enki/initiatives/clinician-availability-integration/tasks/007-clinician-identity-and-mapping.yml
+    summary: "Real-account save verification: PENDING Task 007. Its probe result is not yet recorded (probe not run, not declined), so no save was made to any real Calendly account and no opt-in real-account save test was added. Once the result is recorded, run a save against the Owner's developer account with a token they supply locally."

@@ -17,4 +17,23 @@ public interface ICalendlyClient
     /// <exception cref="Exceptions.CalendlyUnavailableException">Calendly could not be reached or refused the request.</exception>
     /// <exception cref="Exceptions.CalendlyRateLimitedException">Calendly rate-limited the request.</exception>
     Task<Availability> GetDefaultAvailabilityAsync(Clinician clinician, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Finds the Clinician's default Calendly Schedule for writing. The schedule is re-read and must be
+    /// one the application can represent, so a schedule it cannot show is never overwritten.
+    /// </summary>
+    /// <exception cref="Exceptions.NoDefaultScheduleException">The Clinician has no default schedule.</exception>
+    /// <exception cref="Exceptions.UnsupportedScheduleException">The schedule holds hours the application cannot represent.</exception>
+    /// <exception cref="Exceptions.CalendlyUnavailableException">Calendly could not be reached or refused the request.</exception>
+    /// <exception cref="Exceptions.CalendlyRateLimitedException">Calendly rate-limited the request.</exception>
+    Task<ScheduleReference> FindDefaultScheduleForWriteAsync(Clinician clinician, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Replaces every rule of the schedule with the availability's Weekly Hours and Date-Specific Hours,
+    /// keeping the availability's time zone (which the caller takes from the schedule itself).
+    /// </summary>
+    /// <exception cref="Exceptions.CalendlyRejectedException">Calendly rejected the rules as invalid.</exception>
+    /// <exception cref="Exceptions.CalendlyUnavailableException">Calendly could not be reached or refused the request.</exception>
+    /// <exception cref="Exceptions.CalendlyRateLimitedException">Calendly rate-limited the request.</exception>
+    Task ReplaceScheduleAsync(ScheduleReference schedule, Availability availability, CancellationToken cancellationToken);
 }
