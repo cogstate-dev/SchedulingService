@@ -14,6 +14,12 @@ public static class AvailabilityEndpoints
         routes.MapGet("/api/availability", async (AvailabilityService service, CancellationToken ct) =>
             Results.Ok(ToResponse(await service.LoadAsync(ct))));
 
+        routes.MapGet("/api/availability/meeting-times", async (AvailabilityService service, CancellationToken ct) =>
+            Results.Ok((await service.GetMeetingTimesAsync(ct)).Select(t => new MeetingTimeResponse(
+                t.Date.ToString("yyyy-MM-dd"),
+                t.Start.ToString("HH:mm"),
+                t.End.ToString("HH:mm"))).ToList()));
+
         routes.MapPut("/api/availability", async (SaveAvailabilityRequest? request, AvailabilityService service, CancellationToken ct) =>
         {
             var (availability, errors) = (request ?? new SaveAvailabilityRequest(null, null, null)).Validate();
@@ -52,3 +58,6 @@ public sealed record AvailabilityResponse(
 public sealed record WeeklyHoursDayResponse(string Day, bool Enabled, string Start, string End);
 
 public sealed record DateSpecificHoursResponse(string Date, string Start, string End);
+
+/// <summary>The <c>MeetingTime</c> payload: a date and "HH:mm" start and end in the Calendly Schedule's time zone.</summary>
+public sealed record MeetingTimeResponse(string Date, string Start, string End);

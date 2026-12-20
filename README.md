@@ -13,12 +13,14 @@ The service is a .NET 10 solution in `SchedulingService/` (`SchedulingService.sl
 | `Calendly:BaseUrl` | Calendly API address; defaults to `https://api.calendly.com` |
 | `Calendly:AccessToken` | Calendly personal access token. **Secret**: never commit or log it |
 | `ConfiguredClinician:CalendlyUserUri` | The Clinician's Calendly user URI, e.g. `https://api.calendly.com/users/XXXX` |
+| `ConfiguredClinician:EventTypeUri` | The Calendly event type whose available times are the Available Meeting Times, e.g. `https://api.calendly.com/event_types/YYYY`. Optional: without it only `GET /api/availability/meeting-times` fails (500) |
 
 Set the secrets with user-secrets (the Api project already has a user-secrets id), from `SchedulingService/`:
 
 ```
 dotnet user-secrets set "Calendly:AccessToken" "<your token>" --project SchedulingService
 dotnet user-secrets set "ConfiguredClinician:CalendlyUserUri" "https://api.calendly.com/users/XXXX" --project SchedulingService
+dotnet user-secrets set "ConfiguredClinician:EventTypeUri" "https://api.calendly.com/event_types/YYYY" --project SchedulingService
 ```
 
 When deployed, use environment variables (`Calendly__AccessToken`, ...) or the secret store instead. Reading your own schedule with your own token is fine for a manual check; never commit a token.
@@ -57,6 +59,8 @@ Save failures, also `application/problem+json`:
 | 422 with Calendly's message in `detail` | Calendly answered 400 to the update |
 | 409, 429, 502 | As for `GET`, including 404 when there is no default schedule |
 
+`GET /api/availability/meeting-times` returns the Clinician's Available Meeting Times as `MeetingTime[]` (`date` "yyyy-MM-dd", `start` and `end` "HH:mm"), sorted by date and time. It asks Calendly (`GET /event_type_available_times`) once for the configured event type from now to 31 days ahead, the documented maximum, reads the event duration from the event type, and converts each UTC slot into the default Calendly Schedule's time zone; `end` is start plus the duration, so it can read earlier than `start` when a slot crosses midnight. An unsupported schedule does not block meeting times (only its time zone is used). Failures are the same problem+json as above (404 no default schedule, 429 with `Retry-After`, 502), and a missing `ConfiguredClinician:EventTypeUri` is a 500 whose `detail` names the setting. Reading your own event type with your own token is fine for a manual check.
+
 `GET /health` answers 200 when the service is up.
 
 ### Tests
@@ -66,4 +70,4 @@ cd SchedulingService
 dotnet test SchedulingService.slnx
 ```
 
-Domain and Application tests use a fake `ICalendlyClient` (including past-date filtering at the time-zone day boundary); Infrastructure integration tests run the real Calendly client against a stub Calendly HTTP server (WireMock.Net, in `TestSupport`) and assert the exact `PATCH` body. The same stub runs for the Playwright end-to-end tests of the UI; see `manage-availability-ui/README.md`.
+Domain and Application tests use a fake `ICalendlyClient` (including past-date filtering at the time-zone day boundary); Infrastructure integration tests run the real Calendly client against a stub Calendly HTTP server (WireMock.Net, in `TestSupport`) and assert the exact `PATCH` body and the available-times request (event type, start, end, bearer token). Meeting-time conversion (including daylight-saving changes and slots crossing midnight UTC) is unit tested in Application.UnitTests. The same stub runs for the Playwright end-to-end tests of the UI; see `manage-availability-ui/README.md`.

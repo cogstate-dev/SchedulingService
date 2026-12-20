@@ -23,6 +23,25 @@ public sealed class FakeCalendlyClient : ICalendlyClient
     /// <summary>The schedule and availability of each write received.</summary>
     public List<(ScheduleReference Schedule, Availability Availability)> Written { get; } = [];
 
+    /// <summary>What <see cref="GetAvailableTimesAsync"/> answers.</summary>
+    public CalendlyAvailableTimes AvailableTimes { get; set; } = new("UTC", 30, []);
+
+    /// <summary>The event type, start and end of each available-times read received.</summary>
+    public List<(string EventTypeUri, DateTimeOffset Start, DateTimeOffset End)> AvailableTimesRequested { get; } = [];
+
+    public Task<CalendlyAvailableTimes> GetAvailableTimesAsync(
+        Clinician clinician, string eventTypeUri, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken)
+    {
+        Requested.Add(clinician);
+        AvailableTimesRequested.Add((eventTypeUri, start, end));
+        if (Failure is not null)
+        {
+            throw Failure;
+        }
+
+        return Task.FromResult(AvailableTimes);
+    }
+
     public Task<Availability> GetDefaultAvailabilityAsync(Clinician clinician, CancellationToken cancellationToken)
     {
         Requested.Add(clinician);
@@ -57,9 +76,11 @@ public sealed class FakeCalendlyClient : ICalendlyClient
     }
 }
 
-public sealed class FakeCurrentClinician(string calendlyUserUri = "https://api.calendly.com/users/FAKE") : ICurrentClinician
+public sealed class FakeCurrentClinician(
+    string calendlyUserUri = "https://api.calendly.com/users/FAKE",
+    string? eventTypeUri = "https://api.calendly.com/event_types/FAKE") : ICurrentClinician
 {
-    public Clinician Resolve() => new(calendlyUserUri);
+    public Clinician Resolve() => new(calendlyUserUri, eventTypeUri);
 }
 
 /// <summary>A clock that shows the instant the test sets.</summary>

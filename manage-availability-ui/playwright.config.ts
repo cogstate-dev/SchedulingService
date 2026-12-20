@@ -36,6 +36,7 @@ export default defineConfig({
         Calendly__BaseUrl: `http://localhost:${STUB_PORT}`,
         Calendly__AccessToken: 'e2e-test-token',
         ConfiguredClinician__CalendlyUserUri: 'https://api.calendly.com/users/E2E',
+        ConfiguredClinician__EventTypeUri: 'https://api.calendly.com/event_types/E2E',
       },
     },
     {

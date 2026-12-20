@@ -15,6 +15,7 @@ public sealed class ConfiguredCurrentClinician(IOptions<ConfiguredClinicianOptio
             throw new InvalidOperationException("ConfiguredClinician:CalendlyUserUri is not configured.");
         }
 
-        return new Clinician(uri);
+        var eventType = options.Value.EventTypeUri;
+        return new Clinician(uri, string.IsNullOrWhiteSpace(eventType) ? null : eventType);
     }
 }

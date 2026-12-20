@@ -80,6 +80,46 @@ public sealed class CalendlyStub : IDisposable
             .Select(e => (e.RequestMessage!.Path, e.RequestMessage.Body ?? "", AuthorizationOf(e.RequestMessage)))
             .ToList();
 
+    /// <summary>Answers the event type read (<c>GET /event_types/{uuid}</c>) for any event type.</summary>
+    public void ReturnEventType(int durationMinutes) =>
+        RespondToEventType(200, JsonSerializer.Serialize(new { resource = new { duration = durationMinutes } }));
+
+    public void RespondToEventType(int status, string? body = null) =>
+        Arrange("/event_types/*", status, body, null);
+
+    /// <summary>Answers the available-times request with a slot for each UTC start, such as <c>2026-12-21T14:00:00Z</c>.</summary>
+    public void ReturnAvailableTimes(params string[] starts) =>
+        RespondToAvailableTimes(200, JsonSerializer.Serialize(new
+        {
+            collection = starts.Select(s => new { status = "available", invitees_remaining = 1, start_time = s }).ToArray(),
+        }));
+
+    public void RespondToAvailableTimes(int status, string? body = null, IDictionary<string, string>? headers = null) =>
+        Arrange("/event_type_available_times", status, body, headers);
+
+    /// <summary>The query strings and Authorization headers of the available-times requests received so far.</summary>
+    public IReadOnlyList<(string Query, string? Authorization)> AvailableTimesRequests() =>
+        _server.LogEntries
+            .Where(e => e.RequestMessage?.Path == "/event_type_available_times")
+            .Select(e => (e.RequestMessage!.RawQuery ?? "", AuthorizationOf(e.RequestMessage)))
+            .ToList();
+
+    private void Arrange(string path, int status, string? body, IDictionary<string, string>? headers)
+    {
+        var response = Response.Create().WithStatusCode(status);
+        if (body is not null)
+        {
+            response = response.WithHeader("Content-Type", "application/json").WithBody(body);
+        }
+
+        foreach (var (name, value) in headers ?? new Dictionary<string, string>())
+        {
+            response = response.WithHeader(name, value);
+        }
+
+        _server.Given(Request.Create().WithPath(path).UsingGet()).RespondWith(response);
+    }
+
     private static string? AuthorizationOf(WireMock.IRequestMessage request) =>
         request.Headers is not null && request.Headers.TryGetValue("Authorization", out var values)
             ? values.FirstOrDefault()

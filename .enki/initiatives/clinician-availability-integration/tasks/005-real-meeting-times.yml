@@ -5,7 +5,7 @@ title: "Show real Available Meeting Times end to end"
 type: implementation
 mode: autonomous
 dependencies: ["003"]
-status: todo
+status: done
 
 goal: >-
   Available Meeting Times on Manage Availability are the configured
@@ -54,4 +54,18 @@ references:
     summary: Outputs locate the Calendly client, configured-Clinician options, HTTP client and Playwright harness.
   - path: manage-availability-ui/src/availability/MeetingTimes.tsx
     summary: Existing display and states the real data feeds.
-outputs: []
+outputs:
+  - path: SchedulingService/SchedulingService.Application/Services/MeetingTimeConverter.cs
+    summary: UTC slot starts to date + HH:mm in the schedule's time zone, end = start + duration in real elapsed time, sorted; unit tested in Application.UnitTests/MeetingTimesTests.cs (daylight-saving end and spring-forward, midnight UTC).
+  - path: SchedulingService/SchedulingService.Application/Services/AvailabilityService.cs
+    summary: GetMeetingTimesAsync (now to 31 days, one request; EventTypeNotConfiguredException when unset). ICalendlyClient gains GetAvailableTimesAsync; Clinician gains optional EventTypeUri; MeetingTime and CalendlyAvailableTimes models added.
+  - path: SchedulingService/SchedulingService.Infrastructure/Calendly/CalendlyClient.cs
+    summary: GetAvailableTimesAsync reads the default schedule's zone (no unsupported check), the event type duration and event_type_available_times; ConfiguredClinician:EventTypeUri bound in ConfiguredClinicianOptions.
+  - path: SchedulingService/SchedulingService/Endpoints/AvailabilityEndpoints.cs
+    summary: GET /api/availability/meeting-times; missing event type is a 500 problem in ProblemDetailsExceptionHandler.cs.
+  - path: SchedulingService/TestSupport/CalendlyStub.cs
+    summary: Stub helpers for the event type and available times (also FakeCalendlyClient.AvailableTimes); tests in Infrastructure.IntegrationTests/MeetingTimesClientTests.cs and Api.UnitTests/AvailabilityEndpointTests.cs.
+  - path: manage-availability-ui/e2e/meetingTimes.spec.ts
+    summary: Playwright scenarios (slots grouped by date, request window, no slots, isolated failure, retry); helpers in e2e/calendlyStub.ts; playwright.config.ts sets ConfiguredClinician__EventTypeUri. HttpAvailabilityClient.getMeetingTimes and MeetingTimes needed no change.
+  - path: README.md
+    summary: New EventTypeUri setting, meeting-times endpoint and errors; manage-availability-ui/README.md updated.

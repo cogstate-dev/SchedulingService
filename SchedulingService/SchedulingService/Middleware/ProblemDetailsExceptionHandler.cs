@@ -30,6 +30,7 @@ public sealed class ProblemDetailsExceptionHandler(ILogger<ProblemDetailsExcepti
                 "Unsupported Calendly Schedule",
                 "This Calendly Schedule uses hours this application cannot show. Manage it in Calendly.",
                 UnsupportedScheduleType),
+            EventTypeNotConfiguredException ex => (500, "Event type not configured", ex.Message, null),
             CalendlyRateLimitedException => (429, "Calendly rate limit", "Calendly is limiting requests. Try again shortly.", null),
             CalendlyUnavailableException => (502, "Calendly unavailable", "Calendly could not be reached or refused the request.", null),
             _ => (500, "Unexpected error", "The service could not complete the request.", null),

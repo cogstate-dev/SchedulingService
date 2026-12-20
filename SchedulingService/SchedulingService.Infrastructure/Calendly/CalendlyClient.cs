@@ -49,6 +49,45 @@ public sealed class CalendlyClient(HttpClient http, IOptions<CalendlyOptions> op
         await SendAsync(HttpMethod.Patch, $"user_availability_schedules/{Uri.EscapeDataString(uuid)}", body, cancellationToken);
     }
 
+    public async Task<CalendlyAvailableTimes> GetAvailableTimesAsync(
+        Clinician clinician, string eventTypeUri, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken)
+    {
+        // Only the zone is needed from the schedule, so a schedule the application cannot show still works.
+        var schedule = await GetDefaultScheduleAsync(clinician, cancellationToken);
+        if (string.IsNullOrWhiteSpace(schedule.TimeZone))
+        {
+            throw new CalendlyUnavailableException("Calendly sent a schedule without a time zone.");
+        }
+
+        var uuid = Uri.EscapeDataString(eventTypeUri.TrimEnd('/').Split('/')[^1]);
+        var eventType = Read<EventTypeResponse>(await SendAsync(HttpMethod.Get, $"event_types/{uuid}", null, cancellationToken));
+        if (eventType.Resource?.Duration is not { } duration || duration <= 0)
+        {
+            throw new CalendlyUnavailableException("Calendly sent an event type without a duration.");
+        }
+
+        var query = $"event_type_available_times?event_type={Uri.EscapeDataString(eventTypeUri)}"
+            + $"&start_time={start.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}&end_time={end.UtcDateTime:yyyy-MM-ddTHH:mm:ssZ}";
+        var times = Read<AvailableTimesResponse>(await SendAsync(HttpMethod.Get, query, null, cancellationToken));
+        var starts = (times.Collection ?? [])
+            .Where(t => (t.Status is null or "available") && t.StartTime is not null)
+            .Select(t => t.StartTime!.Value)
+            .ToList();
+        return new CalendlyAvailableTimes(schedule.TimeZone, duration, starts);
+    }
+
+    private static T Read<T>(string text) where T : class
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<T>(text, Json) ?? throw new CalendlyUnavailableException("Calendly sent an empty response.");
+        }
+        catch (JsonException ex)
+        {
+            throw new CalendlyUnavailableException("Calendly sent a response that could not be read.", ex);
+        }
+    }
+
     private async Task<CalendlySchedule> GetDefaultScheduleAsync(Clinician clinician, CancellationToken cancellationToken)
     {
         var schedules = await ListSchedulesAsync(clinician.CalendlyUserUri, cancellationToken);
@@ -168,6 +207,14 @@ public sealed class CalendlyClient(HttpClient http, IOptions<CalendlyOptions> op
             (r.Intervals ?? []).Select(i => new CalendlyInterval(i.From, i.To)).ToList())).ToList());
 
     private sealed record UpdateRequest(string Timezone, IReadOnlyList<CalendlyRule> Rules);
+
+    private sealed record EventTypeResponse(EventTypeDto? Resource);
+
+    private sealed record EventTypeDto(int? Duration);
+
+    private sealed record AvailableTimesResponse(List<AvailableTimeDto>? Collection);
+
+    private sealed record AvailableTimeDto(string? Status, [property: JsonPropertyName("start_time")] DateTimeOffset? StartTime);
 
     private sealed record ListResponse(List<ScheduleDto>? Collection, PaginationDto? Pagination);
 

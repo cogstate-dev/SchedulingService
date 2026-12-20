@@ -36,4 +36,15 @@ public interface ICalendlyClient
     /// <exception cref="Exceptions.CalendlyUnavailableException">Calendly could not be reached or refused the request.</exception>
     /// <exception cref="Exceptions.CalendlyRateLimitedException">Calendly rate-limited the request.</exception>
     Task ReplaceScheduleAsync(ScheduleReference schedule, Availability availability, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Reads the available times of an event type between <paramref name="start"/> and <paramref name="end"/>
+    /// (at most 31 days apart, start not in the past), with the time zone of the Clinician's default Calendly
+    /// Schedule and the event duration. The schedule need not be one the application can represent.
+    /// </summary>
+    /// <exception cref="Exceptions.NoDefaultScheduleException">The Clinician has no default schedule.</exception>
+    /// <exception cref="Exceptions.CalendlyUnavailableException">Calendly could not be reached or refused the request.</exception>
+    /// <exception cref="Exceptions.CalendlyRateLimitedException">Calendly rate-limited the request.</exception>
+    Task<CalendlyAvailableTimes> GetAvailableTimesAsync(
+        Clinician clinician, string eventTypeUri, DateTimeOffset start, DateTimeOffset end, CancellationToken cancellationToken);
 }

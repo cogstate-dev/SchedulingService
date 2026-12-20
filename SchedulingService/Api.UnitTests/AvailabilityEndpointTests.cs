@@ -122,6 +122,121 @@ public sealed class AvailabilityEndpointTests : IDisposable
     }
 }
 
+public sealed class MeetingTimesEndpointTests : IDisposable
+{
+    private readonly FakeCalendlyClient _calendly = new();
+    private readonly WebApplicationFactory<Program> _factory;
+
+    public MeetingTimesEndpointTests() : this(new FakeCurrentClinician())
+    {
+    }
+
+    private MeetingTimesEndpointTests(ICurrentClinician clinician)
+    {
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(host => host.ConfigureServices(services =>
+        {
+            services.RemoveAll<ICalendlyClient>();
+            services.AddSingleton<ICalendlyClient>(_calendly);
+            services.RemoveAll<ICurrentClinician>();
+            services.AddSingleton(clinician);
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton<TimeProvider>(new FakeClock(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero)));
+        }));
+    }
+
+    public void Dispose() => _factory.Dispose();
+
+    private static string[] Starts(JsonElement array) => array.EnumerateArray().Select(e => e.GetProperty("start").GetString()!).ToArray();
+
+    [Fact]
+    public async Task Returns_the_slots_as_camel_case_json_in_the_schedules_time_zone_sorted()
+    {
+        _calendly.AvailableTimes = new("America/New_York", 30,
+        [
+            DateTimeOffset.Parse("2026-12-22T15:00:00Z"),
+            DateTimeOffset.Parse("2026-12-21T14:00:00Z"),
+        ]);
+
+        var response = await _factory.CreateClient().GetAsync("/api/availability/meeting-times");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var slots = json.RootElement;
+        Assert.Equal(2, slots.GetArrayLength());
+        Assert.Equal("2026-12-21", slots[0].GetProperty("date").GetString());
+        Assert.Equal("09:00", slots[0].GetProperty("start").GetString());
+        Assert.Equal("09:30", slots[0].GetProperty("end").GetString());
+        Assert.Equal("2026-12-22", slots[1].GetProperty("date").GetString());
+        Assert.Equal(["09:00", "10:00"], Starts(slots));
+    }
+
+    [Fact]
+    public async Task No_slots_answers_an_empty_array()
+    {
+        var response = await _factory.CreateClient().GetAsync("/api/availability/meeting-times");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("[]", await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Asks_calendly_from_now_to_31_days_ahead_for_the_configured_event_type()
+    {
+        await _factory.CreateClient().GetAsync("/api/availability/meeting-times");
+
+        var (eventType, start, end) = Assert.Single(_calendly.AvailableTimesRequested);
+        Assert.Equal("https://api.calendly.com/event_types/FAKE", eventType);
+        Assert.Equal(new DateTimeOffset(2026, 12, 20, 12, 0, 0, TimeSpan.Zero), start);
+        Assert.Equal(start.AddDays(31), end);
+    }
+
+    [Fact]
+    public async Task A_missing_event_type_answers_500_problem_that_says_what_to_configure()
+    {
+        using var factory = new MeetingTimesEndpointTests(new FakeCurrentClinician(eventTypeUri: null));
+
+        var response = await factory._factory.CreateClient().GetAsync("/api/availability/meeting-times");
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Contains("ConfiguredClinician:EventTypeUri", json.RootElement.GetProperty("detail").GetString());
+    }
+
+    [Fact]
+    public async Task Calendly_failure_answers_502_problem()
+    {
+        _calendly.Failure = new CalendlyUnavailableException("Calendly answered 401.");
+
+        var response = await _factory.CreateClient().GetAsync("/api/availability/meeting-times");
+
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task Calendly_rate_limit_answers_429_and_passes_retry_after_through()
+    {
+        _calendly.Failure = new CalendlyRateLimitedException("17");
+
+        var response = await _factory.CreateClient().GetAsync("/api/availability/meeting-times");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        Assert.Equal("17", Assert.Single(response.Headers.GetValues("Retry-After")));
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task No_default_schedule_answers_404_problem()
+    {
+        _calendly.Failure = new NoDefaultScheduleException();
+
+        var response = await _factory.CreateClient().GetAsync("/api/availability/meeting-times");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+}
+
 public sealed class SaveAvailabilityEndpointTests : IDisposable
 {
     private readonly FakeCalendlyClient _calendly = new();
