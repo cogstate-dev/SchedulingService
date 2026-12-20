@@ -14,8 +14,10 @@ brief:
   goal: >-
     Clinicians view and manage their real availability in the CTOP Setup
     Application, through the SchedulingService, with Calendly remaining the
-    booking engine. The application has a View Availability screen alongside
-    Manage Availability, and both work against real data.
+    booking engine. This Initiative delivers a working proof of concept (POC)
+    for one Configured Clinician: the application has a View Availability
+    screen alongside Manage Availability, and both work against real data.
+    Real Clinician identity follows in a separate Initiative.
   acceptance:
     - >-
       A separate, read-only View Availability screen shows a clinician's weekly
@@ -29,12 +31,20 @@ brief:
       link to Calendly).
     - >-
       The SchedulingService (this repository, .NET 10) and a real client
-      replace the mock, with the API contract, the system that holds the master
-      copy of availability, how a Clinician is authenticated, the
-      clinician-to-Calendly mapping and time-zone handling decided and
-      documented.
+      replace the mock. The API contract, the system that holds the master
+      copy of availability and time-zone handling are decided and documented.
+      How a Clinician is authenticated, the clinician-to-Calendly mapping and
+      the Calendly credentials are documented with options, the POC stand-in
+      (Configured Clinician) and what reopens each decision.
     - >-
-      A clinician can see and change only their own availability.
+      When a Clinician (in the POC, the Configured Clinician stands in for a
+      logged-in Clinician) sets Working Hours for a weekday with a start and
+      end time and saves, the hours are saved to Calendly and shown in the
+      CTOP Setup Application, with the success message "Working hours saved."
+    - >-
+      When a Clinician sets Date-Specific Hours for a date and saves, those
+      hours apply to that date only and override the Weekly Hours for that
+      date, with the success message "Date-specific hours saved."
     - >-
       Both screens, Manage Availability and View Availability, are tested end
       to end against the SchedulingService, with Calendly reached through a
@@ -62,6 +72,17 @@ brief:
     - >-
       Hours are shown in the time zone of the clinician's Calendly schedule,
       unless the integration decisions change this.
+    - >-
+      No Save is made against a real Calendly account until the admin-token
+      probe result is recorded in `clinician-identity-design.md` (decision
+      0003).
+    - >-
+      Out of scope, for a follow-up Initiative "Clinician identity and
+      own-data enforcement": Clinician sign-in, enforcing that a Clinician
+      sees and changes only their own availability, clinician-to-Calendly
+      mapping, the admin-token probe and the Calendly credentials decision,
+      per-Clinician Event Type, and real-account Save verification. What
+      reopens each is listed in decision 0003.
 
 references:
   - path: .enki/initiatives/clinician-availability-ui/initiative.yml
