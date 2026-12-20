@@ -1,0 +1,69 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "007"
+title: "Decide Clinician identity and the Calendly mapping, and probe admin-token access"
+type: architecture
+mode: interactive
+dependencies: ["001"]
+status: todo
+
+goal: >-
+  An identity-and-mapping design Artifact, approved by the Initiative Owner, at
+  `.enki/initiatives/clinician-availability-integration/artifacts/clinician-identity-design.md`,
+  with decision records. It settles how a Clinician signs in to the CTOP Setup
+  Application and is identified by the SchedulingService, how the service
+  enforces that a Clinician sees and changes only their own availability, how
+  a Clinician maps to their Calendly user (identifier, storage, provisioning),
+  whether one org-admin token can read and PATCH other members' Calendly
+  Schedules or per-Clinician OAuth is needed (from a recorded probe), which
+  event type each Clinician's Available Meeting Times come from, and where the
+  real-account tests run. It ends with candidate vertical increments for the
+  next wave.
+instructions: |
+  1. **Probe first, with the Owner.** Only with the Owner's agreement and a
+     token and developer account they supply locally: check whether an
+     org-admin PAT can `GET` and `PATCH` another member's
+     `user_availability_schedules`, whether real responses omit `date` on
+     `wday` rules, and PAT expiry (see `integration-design.md` "Still
+     unconfirmed"). Use a non-production member schedule and restore it
+     afterwards. Record results in the Artifact and in this Task's outputs as
+     soon as they are known, since they gate Task 004's real-account
+     verification. Record results, not code; never commit tokens.
+  2. **Then decide with the Owner**, each with options, choice and rationale:
+     Clinician sign-in and how the service identifies the caller (replacing
+     Task 003's configured-Clinician abstraction); own-data enforcement (no
+     Clinician id accepted from requests, as D4 requires); clinician-to-Calendly
+     mapping and provisioning; Calendly credentials (admin PAT vs per-Clinician
+     OAuth, from the probe); per-Clinician event type for Available Meeting
+     Times (D7); where real-account tests run (local only, CI or nightly; D8).
+     Ask what identity provider the CTOP estate already uses rather than
+     assuming one. Use the grilling skill before approval.
+  3. **Fit what exists.** Name what changes in the SchedulingService projects
+     and the CTOP Setup Application. Do not write production code.
+  4. **Domain and decisions.** Use enki-with-domain to add new terms and
+     record the decisions (supersede the open parts of 0002 rather than
+     editing accepted records).
+  5. End with candidate vertical increments (suggestions, not Tasks); add the
+     Artifact to the Initiative's `artifacts`; record outputs, including the
+     probe result.
+skills:
+  - grilling
+  - enki-with-domain
+acceptance:
+  - "The Artifact exists at `.enki/initiatives/clinician-availability-integration/artifacts/clinician-identity-design.md` and the Initiative Owner has approved it."
+  - "The admin-token probe result (other members' schedules readable and writable or not, `date` on `wday` rules, PAT expiry) is recorded in the Artifact and in this Task's outputs, or the Artifact states the Owner declined the probe and the consequence."
+  - "It records options, choice and rationale for: Clinician sign-in and caller identification, own-data enforcement, clinician-to-Calendly mapping and provisioning, Calendly credentials, per-Clinician event type, and where real-account tests run."
+  - "It names the changes to SchedulingService projects and the CTOP Setup Application, and ends with candidate vertical increments for the next wave."
+  - "New terms are in `.enki/docs/domain.md` and decisions are recorded via enki-with-domain."
+  - "No production code was written and no credentials were committed; the Artifact is listed in the Initiative's `artifacts`."
+
+references:
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/integration-design.md
+    summary: Open items D4, D5 mapping, D7 event type, D8 run location, and the unconfirmed probe list.
+  - path: .enki/docs/decisions/0002-availability-written-through-calendly-api.md
+    summary: Admin PAT decision and the per-Clinician OAuth contingency.
+  - path: .enki/initiatives/clinician-availability-integration/initiative.yml
+    summary: Acceptance criteria 3 and 4 that this decision unblocks.
+  - path: https://developer.calendly.com/api-docs
+    summary: Calendly API v2 reference for authentication, users and organization memberships.
+outputs: []

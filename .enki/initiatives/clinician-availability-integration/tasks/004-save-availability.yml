@@ -1,0 +1,72 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "004"
+title: "Save Availability end to end"
+type: implementation
+mode: autonomous
+dependencies: ["003"]
+status: todo
+
+goal: >-
+  Save Availability on Manage Availability writes the configured Clinician's
+  complete Weekly Hours and Date-Specific Hours to their default Calendly
+  Schedule through `PUT /api/availability`, keeping the schedule's time zone,
+  dropping past Date-Specific Hours, turning Calendly errors into clear
+  problem responses, and never overwriting a schedule marked unsupported.
+instructions: |
+  Build on Task 003's outputs (`ICalendlyClient`, configured Clinician,
+  translation, unsupported detection, problem details, `HttpAvailabilityClient`,
+  Playwright harness). Contract and mapping: `integration-design.md` D3 and D6.
+
+  1. **Endpoint.** `PUT /api/availability`, full replace, 204 on success.
+     Validate the payload (seven days, start < end, one entry per date, "HH:mm")
+     → 400/422 problem+json with `errors`.
+  2. **Unsupported guard.** Before writing, re-read the Clinician's default
+     schedule. If it is unsupported (Task 003's single detection), return 409
+     problem+json type `urn:ctop:scheduling:unsupported-schedule` and send no
+     PATCH to Calendly.
+  3. **Write.** `PATCH /user_availability_schedules/{uuid}` with `timezone`
+     unchanged from Calendly (ignore any client-sent value that differs), seven
+     `wday` rules (disabled day → empty `intervals`; never send `date` on a
+     `wday` rule) plus one `date` rule per Date-Specific Hours entry.
+  4. **Past dates.** Drop Date-Specific Hours entries dated before today in the
+     schedule's time zone before the PATCH; this is not an error.
+  5. **Errors.** Calendly 400 → 422 with its message in `detail`; 401/403/5xx →
+     502; 429 → 429 with `Retry-After`.
+  6. **UI.** `HttpAvailabilityClient.saveAvailability` sends the PUT; any
+     rejection shows Manage Availability's existing save-failure state.
+     Available Meeting Times refetch after save stays as is.
+  7. **Tests.** Unit tests for rule building and past-date filtering
+     (time-zone boundary); Infrastructure integration tests against the stub
+     asserting the exact PATCH body; Api tests; Playwright scenarios: save
+     Weekly Hours change and reload, save Date-Specific Hours and reload, past
+     date dropped, Calendly rejects save, unsupported schedule not overwritten.
+  8. **Real-account verification is gated (Owner, 2026-12-20).** Do not save
+     to any real Calendly account until Task 007's admin-token probe result is
+     recorded in its outputs. Stubbed Playwright, unit and integration tests do
+     not wait. If the probe result is not yet recorded, finish everything else,
+     keep any opt-in real-account save test skipped, and state in the outputs
+     that real-account verification is pending Task 007; once recorded, run it
+     against the Owner's developer account with a token they supply locally.
+     Never commit tokens.
+  9. Update READMEs where behavior changed; record outputs.
+skills: []
+acceptance:
+  - "`PUT /api/availability` replaces the Clinician's default Calendly Schedule rules with seven `wday` rules and one `date` rule per current or future Date-Specific Hours entry, keeping the Calendly time zone, and returns 204; a reload on Manage Availability shows the saved hours."
+  - "A schedule marked unsupported is never overwritten: the PUT returns 409 problem+json type `urn:ctop:scheduling:unsupported-schedule` and no PATCH reaches Calendly, proven by an automated test asserting the stub received no PATCH."
+  - "Date-Specific Hours dated before today in the schedule's time zone are dropped before writing, covered by a unit test at the time-zone day boundary."
+  - "Invalid payloads return 400/422 with field `errors`; Calendly rejections, failures and rate limits map to 422, 502 and 429 (with `Retry-After`) as problem+json; Manage Availability shows its save-failure state for each."
+  - "Playwright scenarios pass against the stubbed Calendly: Weekly Hours saved and reloaded, Date-Specific Hours saved and reloaded, past date dropped, save rejected, unsupported schedule not overwritten."
+  - "No save against a real Calendly account happens before Task 007's admin-token probe result is recorded; the outputs state whether real-account save verification was done after that result or is pending it."
+  - "`dotnet test` on the solution and `npm test`, `npm run lint`, `npm run build` in `manage-availability-ui/` pass; no token is committed."
+
+references:
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/integration-design.md
+    summary: D3 save mapping (full replace, past-date filtering), D6 time zone, findings on PATCH semantics and past-date rejection.
+  - path: .enki/initiatives/clinician-availability-integration/tasks/003-load-real-availability.yml
+    summary: Outputs locate the Calendly client, unsupported detection, HTTP client and Playwright harness to extend.
+  - path: .enki/initiatives/clinician-availability-integration/tasks/007-clinician-identity-and-mapping.yml
+    summary: Its outputs record the admin-token probe result that gates real-account save verification (not a dependency).
+  - path: manage-availability-ui/src/availability/ManageAvailability.tsx
+    summary: Existing save flow and save-failure state.
+outputs: []

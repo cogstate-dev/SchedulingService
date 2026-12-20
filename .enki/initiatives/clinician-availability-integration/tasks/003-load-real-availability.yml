@@ -1,0 +1,105 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "003"
+title: "Load a Clinician's real availability end to end in Manage Availability"
+type: implementation
+mode: autonomous
+dependencies: ["001"]
+status: todo
+
+goal: >-
+  Manage Availability in the CTOP Setup Application shows the configured
+  Clinician's real Weekly Hours, Date-Specific Hours and time zone, read from
+  their default Calendly Schedule through `GET /api/availability` on the
+  SchedulingService. A Calendly Schedule the application cannot represent
+  (more than one interval on a weekday or date, or a date rule with no
+  intervals) is reported as unsupported, and the screen says so and points to
+  Calendly instead of showing a lossy form. This Task also establishes the
+  conventions later slices copy: the `ICalendlyClient` port, the
+  problem-details error shape, the HTTP `AvailabilityClient`, and the
+  Playwright end-to-end harness against a stubbed Calendly HTTP boundary.
+instructions: |
+  Follow `integration-design.md` (D2, D3, D5, D6, D8, section 3) for contract,
+  layering and credentials. Settled at planning (Owner, 2026-12-20), not to be
+  re-decided:
+
+  1. **Configured Clinician (development stand-in for identity, D4 is open).**
+     The service serves one Clinician named in configuration, bound to typed
+     options in Infrastructure: `Calendly:BaseUrl` (default
+     `https://api.calendly.com`), `Calendly:AccessToken` (secret: user-secrets
+     locally, never committed, never logged), and
+     `ConfiguredClinician:CalendlyUserUri`. Leave
+     `ConfiguredClinician:EventTypeUri` to Task 005. No Clinician id in routes,
+     query or body. Put the caller-to-Clinician resolution behind one
+     Application abstraction (e.g. `ICurrentClinician`) so Task 007's
+     decision can replace it.
+  2. **Schedule choice.** `GET /user_availability_schedules?user=<uri>`; use the
+     schedule with `default: true`. None → 404 problem ("no Calendly Schedule
+     for this Clinician").
+  3. **Translation (Infrastructure).** `wday` rule with one interval → enabled
+     day with start/end; empty `intervals` → disabled day; Calendly
+     sunday..saturday → UI monday..sunday order. `date` rule with one interval
+     → Date-Specific Hours entry. Ignore a stray `date` on a `wday` rule
+     (documented doc error). `timeZone` = schedule `timezone`.
+  4. **Unsupported schedules.** More than one interval in any rule, or a `date`
+     rule with empty `intervals`, makes the schedule unsupported: the GET
+     returns 409 problem+json with a stable `type`
+     `urn:ctop:scheduling:unsupported-schedule` and a `detail` saying to manage
+     it in Calendly. The UI's HTTP client rejects with a typed error for this
+     `type`; Manage Availability shows "This schedule uses hours this screen
+     can't show. Manage it in Calendly." instead of the form (no Save
+     possible). Keep the detection in one place so Task 004 reuses it.
+  5. **Errors.** RFC 9457 problem details as in D3; Calendly 401/403/5xx/network
+     → 502; Calendly 429 → 429 with `Retry-After` passed through.
+  6. **UI wiring.** Add `HttpAvailabilityClient` implementing `AvailabilityClient`
+     against relative `/api/...`; wire it in `src/main.tsx` in place of the
+     mock; add a Vite dev `server.proxy` for `/api` to the service. Implement
+     `loadAvailability` fully; `saveAvailability` and `getMeetingTimes` call the
+     D3 endpoints and may fail until Tasks 004 and 005 add them (the screen's
+     existing error states cover that). Keep the mock for component tests and
+     the View Availability prototype. No other UI change.
+  7. **End-to-end harness.** Playwright tests under
+     `manage-availability-ui/e2e/` drive the real UI against the real
+     SchedulingService, whose `Calendly:BaseUrl` points at a stub Calendly HTTP
+     server (WireMock.Net, in a small project or `TestSupport`, added to the
+     solution). Playwright's `webServer` starts stub, service and UI; each test
+     arranges Calendly responses through the stub. Document one command to
+     run it (mind the uppercase drive-letter note in the app README).
+  8. **Lower-level tests.** Domain/Application unit tests with a fake
+     `ICalendlyClient`; Infrastructure integration tests for translation and
+     error mapping against the stub; an Api test for the endpoint.
+  9. **Real-account check.** Reading only the Owner's own schedule with their
+     own token is allowed for the manual demo; any opt-in real-account test is
+     skipped when no token is configured. Never commit tokens.
+  10. Update `manage-availability-ui/README.md` (real client, proxy, e2e) and add
+      a SchedulingService README section (configuration, user-secrets, run).
+      Record outputs.
+skills: []
+acceptance:
+  - "`GET /api/availability` returns the configured Clinician's default Calendly Schedule as the D3 `Availability` shape (time zone, seven Weekly Hours days Monday to Sunday, Date-Specific Hours), translated as in the instructions."
+  - "Unsupported schedules (any rule with more than one interval, or a date rule with no intervals) return 409 problem+json with type `urn:ctop:scheduling:unsupported-schedule`, and Manage Availability shows the unsupported message pointing to Calendly with no editable form."
+  - "No default schedule returns 404, Calendly failure returns 502 and Calendly 429 returns 429 with `Retry-After`, all as problem+json; Manage Availability shows its existing load-error state for these."
+  - "`src/main.tsx` uses `HttpAvailabilityClient`; the mock remains for component tests and the prototype; components and the `AvailabilityClient` interface are otherwise unchanged."
+  - "Playwright tests run the real UI against the real SchedulingService with a stubbed Calendly HTTP server and pass for: availability loaded, unsupported schedule, no schedule, Calendly failure; one documented command runs them."
+  - "Unit, integration and Api tests cover translation, schedule choice, unsupported detection and error mapping; `dotnet test` on the solution and `npm test`, `npm run lint`, `npm run build` in `manage-availability-ui/` pass."
+  - "The Calendly access token is read from secret configuration only and appears in no committed file or log; caller-to-Clinician resolution sits behind one Application abstraction."
+  - "Both READMEs explain configuration, running the service with the UI, and running the end-to-end tests."
+
+references:
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/integration-design.md
+    summary: Approved contract (D3), master copy, credentials, time zone, test boundary and project responsibilities.
+  - path: .enki/docs/decisions/0002-availability-written-through-calendly-api.md
+    summary: Org-admin PAT in secret configuration, never committed.
+  - path: .enki/initiatives/clinician-availability-integration/initiative.yml
+    summary: Constraint that unrepresentable schedules are shown as unsupported and never overwritten.
+  - path: manage-availability-ui/src/availability/availabilityClient.ts
+    summary: Interface the HTTP client implements.
+  - path: manage-availability-ui/src/availability/types.ts
+    summary: Payload shapes the API returns.
+  - path: manage-availability-ui/src/main.tsx
+    summary: Where the mock is replaced.
+  - path: manage-availability-ui/README.md
+    summary: How the app runs and is tested; uppercase drive-letter caveat.
+  - path: SchedulingService/SchedulingService.slnx
+    summary: The .NET 10 skeleton the service code fills.
+outputs: []

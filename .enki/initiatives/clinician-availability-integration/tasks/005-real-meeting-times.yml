@@ -1,0 +1,57 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "005"
+title: "Show real Available Meeting Times end to end"
+type: implementation
+mode: autonomous
+dependencies: ["003"]
+status: todo
+
+goal: >-
+  Available Meeting Times on Manage Availability are the configured
+  Clinician's real bookable slots: Calendly available times for the event type
+  named in configuration, from now through 31 days ahead, converted into the
+  Calendly Schedule's time zone, served by
+  `GET /api/availability/meeting-times` as `MeetingTime[]`.
+instructions: |
+  Build on Task 003's outputs. Contract and rules: `integration-design.md` D3,
+  D6 and D7.
+
+  1. **Configuration.** Add `ConfiguredClinician:EventTypeUri` to Task 003's
+     configured-Clinician options. Per-Clinician event type selection is
+     decided by Task 007; do not add discovery logic.
+  2. **Calendly call.** `GET /event_type_available_times` with `event_type`,
+     `start_time` = now (never in the past) and `end_time` no more than the
+     documented 31-day maximum after start; one request, no chunking.
+  3. **Conversion.** Each UTC slot `start_time` → `date` + `start` "HH:mm" in
+     the schedule's time zone; `end` = start + event duration (read from the
+     event type). Sort by date and time.
+  4. **Errors.** Same problem-details mapping as Task 003 (502, 429 with
+     `Retry-After`); missing event type configuration → 500 problem with a
+     clear `detail`. An unsupported schedule does not block meeting times.
+  5. **UI.** `HttpAvailabilityClient.getMeetingTimes` calls the endpoint; the
+     existing `MeetingTimes` component and its states are unchanged.
+  6. **Tests.** Unit tests for conversion including a DST change and a slot
+     crossing midnight UTC; Infrastructure integration tests (request
+     parameters, mapping) against the stub; Api test; Playwright scenarios on
+     Manage Availability: slots shown grouped by date, no slots, Calendly
+     failure shows only the section's error while the rest of the screen works.
+  7. Reading the Owner's own event type with their own token is allowed for
+     the manual demo. Update READMEs (new setting); record outputs.
+skills: []
+acceptance:
+  - "`GET /api/availability/meeting-times` returns the configured event type's Calendly available times from now to at most 31 days ahead, as `MeetingTime[]` in the Calendly Schedule's time zone, sorted."
+  - "Conversion is covered by unit tests including a daylight-saving change and a slot crossing midnight UTC."
+  - "Calendly failures and rate limits map to 502 and 429 (with `Retry-After`) problem+json; missing event type configuration gives a clear problem response."
+  - "Manage Availability shows the real slots through `HttpAvailabilityClient.getMeetingTimes`; the `MeetingTimes` component is unchanged."
+  - "Playwright scenarios pass against the stubbed Calendly: slots shown, no slots, meeting-times failure isolated to its section."
+  - "`dotnet test` on the solution and `npm test`, `npm run lint`, `npm run build` in `manage-availability-ui/` pass; the new setting is documented and no token is committed."
+
+references:
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/integration-design.md
+    summary: D7 event type and date range, D6 time-zone conversion, Calendly available-times limits.
+  - path: .enki/initiatives/clinician-availability-integration/tasks/003-load-real-availability.yml
+    summary: Outputs locate the Calendly client, configured-Clinician options, HTTP client and Playwright harness.
+  - path: manage-availability-ui/src/availability/MeetingTimes.tsx
+    summary: Existing display and states the real data feeds.
+outputs: []
