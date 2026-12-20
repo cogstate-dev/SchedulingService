@@ -1,8 +1,8 @@
 # Clinician identity and Calendly mapping design
 
-Status: **POC stand-in, real decision open. Approved by the Initiative Owner (2026-12-20)** as "deferred, with options" for the POC, including own-data enforcement deferred together with sign-in. The admin-token probe remains **pending**.
+Status: **POC stand-in, real decision open. Approved by the Initiative Owner (2026-12-20)** as "deferred, with options" for the POC, including own-data enforcement deferred together with sign-in. The admin-token probe is **declined by the Owner for now** (2026-12-20).
 
-This Artifact records what the proof of concept (POC) uses today, the options known for each decision that is deferred to the real CTOP integration, and that the admin-token probe has not been run. It decides nothing beyond the POC stand-ins and the test location. Real decisions are made when the CTOP identity provider and the Clinician-to-Calendly mapping strategy are confirmed. Owner answers were given on 2026-12-20.
+This Artifact records what the proof of concept (POC) uses today, the options known for each decision that is deferred to the real CTOP integration, and that the admin-token probe was declined for now and has not been run. It decides nothing beyond the POC stand-ins and the test location. Real decisions are made when the CTOP identity provider and the Clinician-to-Calendly mapping strategy are confirmed. Owner answers were given on 2026-12-20.
 
 ## 1. Summary
 
@@ -14,7 +14,7 @@ This Artifact records what the proof of concept (POC) uses today, the options kn
 | Calendly credentials (admin PAT vs per-Clinician OAuth) | **Admin PAT** as in 0002; contingency unchanged | **Open**, gated by the probe |
 | Event type for Available Meeting Times | **Stand-in:** the configured "POC Test Meeting" Event Type, by its URI in configuration | **Open**; keep configurable |
 | Where real-account tests run | **Decided (Owner):** local only, opt-in, skipped without a token | Revisit a nightly job later |
-| Admin-token probe | **Pending**; not run, not declined | Run with the Owner before real credentials are decided |
+| Admin-token probe | **Declined by the Owner for now** (2026-12-20); not run | Run with the Owner before real credentials are decided or any Save against a real Calendly account |
 
 ## 2. What is configured now (POC)
 
@@ -61,7 +61,7 @@ Identifier, storage and provisioning are all open.
 Not introduced in the POC, by the Owner's instruction.
 
 ### 3.4 Calendly credentials
-Current position (0002, unchanged): org-admin PAT in secret configuration. Contingency: per-Clinician OAuth if the admin token cannot read and write other members' schedules. The choice is gated by the probe (section 4). While there is one Configured Clinician, the token can belong to that Clinician or to an admin; the probe is only needed once other members' schedules are touched. Real creation of a schedule for another member by an admin PAT is not assumed to work (create says "authenticated user").
+Current position (0002, unchanged): org-admin PAT in secret configuration. Contingency: per-Clinician OAuth if the admin token cannot read and write other members' schedules. The choice is gated by the probe (section 4), which the Owner has declined for now. While there is one Configured Clinician, the token can belong to that Clinician or to an admin; the probe is only needed once other members' schedules are touched. Real creation of a schedule for another member by an admin PAT is not assumed to work (create says "authenticated user").
 
 ### 3.5 Event Type for Available Meeting Times
 POC: the configured "POC Test Meeting" Event Type URI. It must use the Clinician's schedule with `availability_setting` of `host`.
@@ -78,8 +78,14 @@ Keep the Event Type URI configurable regardless of the real choice.
 ### 3.6 Where real-account tests run (D8) — decided
 **Local only, opt-in, skipped when no token is configured** (Owner). Developers run them with a token in user-secrets; CI uses only the stubbed Calendly boundary. Rationale: tokens stay off CI, no rate-limit exposure, no build dependency on an external service. Revisit a nightly job if Calendly API drift becomes a concern. Rejected for now: nightly CI job (secret handling and a dedicated test member), every CI run (slow, rate-limited, external dependency).
 
-## 4. Admin-token probe — pending
-Not run, and not declined: the Owner chose to decide the rest first. When run, with the Owner's agreement, a token and a non-production member they supply, and the schedule restored afterwards, it answers:
+## 4. Admin-token probe — declined for now
+The Initiative Owner declined to run the probe for now (2026-12-20). It has not been run, and no results exist.
+
+**Consequence of declining:**
+- The credentials decision (admin PAT vs per-Clinician OAuth, 3.4) stays open.
+- No Save may be done against a real Calendly account until the probe result is recorded here.
+
+If the Owner later agrees to run it, with the Owner's agreement, a token and a non-production member they supply, and the schedule restored afterwards, it answers:
 
 1. Can an org-admin PAT `GET` and `PATCH` another member's `user_availability_schedules`?
 2. Do real responses omit `date` on `wday` rules? (Documentation examples contradict the schema text; Task 003 already ignores a stray `date`.)
@@ -94,7 +100,7 @@ Results go here and in Task 007's outputs, never tokens or code.
 | `date` present on `wday` rules in real responses | *not yet known* |
 | PAT expiry | *not yet known* |
 
-Consequence while pending: Tasks 003 to 006 work for the Configured Clinician with the Owner's own token. Task 004's verification against another member's schedule, and the credentials decision (3.4), cannot be settled.
+Consequence while declined: the rows above stay "not yet known". Reads and the stubbed Calendly boundary are unaffected, but Saves are not run against a real Calendly account, so Task 004's real-account verification and the credentials decision (3.4) cannot be settled.
 
 ## 5. Where changes land (when the real decisions are made)
 Not done now; no production code was written for this Artifact.
