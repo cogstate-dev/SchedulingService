@@ -29,5 +29,11 @@ A named set of weekly and date-specific hours in a Clinician's Calendly account,
 **Event Type**:
 A kind of meeting a Clinician offers for booking in Calendly; Available Meeting Times are the bookable slots of one Event Type.
 
+**Configured Clinician**:
+The single Clinician a proof-of-concept deployment acts for, named by its setup instead of by who is signed in.
+
+**Clinician Mapping**:
+The link between a Clinician in the CTOP estate and that person's user in Calendly.
+
 **View Availability**:
 The read-only screen where a Clinician sees their Weekly Hours, Date-Specific Hours and Available Meeting Times without being able to change them; the counterpart of Manage Availability.

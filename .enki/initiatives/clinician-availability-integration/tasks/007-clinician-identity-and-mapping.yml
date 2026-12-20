@@ -66,4 +66,10 @@ references:
     summary: Acceptance criteria 3 and 4 that this decision unblocks.
   - path: https://developer.calendly.com/api-docs
     summary: Calendly API v2 reference for authentication, users and organization memberships.
-outputs: []
+outputs:
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/clinician-identity-design.md
+    summary: Approved by the Owner (2026-12-20). POC stand-in, real decision open. Probe pending (not run, not declined), so its results are not yet recorded.
+  - path: .enki/docs/decisions/0003-clinician-identity-and-mapping-open-for-poc.md
+    summary: Accepted decision superseding the open paragraph of 0002.
+  - path: .enki/docs/domain.md
+    summary: Added Configured Clinician and Clinician Mapping.

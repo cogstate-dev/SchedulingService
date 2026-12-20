@@ -74,5 +74,7 @@ artifacts:
     summary: Calendly availability capability findings and integration design decisions (approved by the Owner).
   - path: .enki/initiatives/clinician-availability-integration/artifacts/view-availability-design.md
     summary: Approved design notes for the read-only View Availability screen and its relation to Manage Availability (keep separate while Manage is editable; merge if Manage becomes read-only).
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/clinician-identity-design.md
+    summary: Approved by the Owner (2026-12-20). POC stand-in (Configured Clinician and Event Type), options for the deferred identity, mapping, credentials and event type decisions, local-only real-account tests, and the pending admin-token probe.
   - path: .enki/initiatives/clinician-availability-integration/artifacts/view-availability-prototype/README.md
     summary: Clickable View Availability prototype in the app's stack against the mock client; README says how to run it.
