@@ -5,7 +5,7 @@ title: "Decide Clinician identity and the Calendly mapping, and probe admin-toke
 type: architecture
 mode: interactive
 dependencies: ["001"]
-status: todo
+status: done
 
 goal: >-
   An identity-and-mapping design Artifact, approved by the Initiative Owner, at
