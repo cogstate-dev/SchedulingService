@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SchedulingService.Application\SchedulingService.Application.csproj" />
+    <ProjectReference Include="..\TestSupport\TestSupport.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -7,6 +7,7 @@
     <Project Path="Infrastructure.UnitTests/Infrastructure.UnitTests.csproj" />
   </Folder>
   <Project Path="SchedulingService/SchedulingService.Api.csproj" />
+  <Project Path="TestSupport/TestSupport.csproj" />
   <Project Path="SchedulingService.Application/SchedulingService.Application.csproj" />
   <Project Path="SchedulingService.Domain/SchedulingService.Domain.csproj" />
   <Project Path="SchedulingService.Infrastructure/SchedulingService.Infrastructure.csproj" />

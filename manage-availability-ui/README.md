@@ -14,11 +14,23 @@ npm run build      # type-check + production build
 npm run lint
 ```
 
-Open the app with `?mockSaveFail=1` to make the mock reject Save Availability.
+### Against the SchedulingService
+
+The app talks to the SchedulingService through relative `/api/...` paths. `npm run dev` proxies `/api` to `http://localhost:54638` (the service's http launch profile); set `API_PROXY_TARGET` to point elsewhere. Configure and start the service first (see the repository README: Calendly token and Clinician in user-secrets, then `dotnet run --project SchedulingService --launch-profile SchedulingService.Api` from `SchedulingService/`).
+
+Manage Availability then shows the Clinician's real Weekly Hours, Date-Specific Hours and time zone. If their Calendly Schedule holds hours the screen cannot represent (several intervals on one day or date, or a date with no intervals), it says so and points to Calendly instead of showing a form.
+
+### End-to-end tests
+
+```
+npm run test:e2e
+```
+
+Playwright drives the real UI against the real SchedulingService, whose Calendly address points at a stub Calendly HTTP server (WireMock.Net, `../SchedulingService/TestSupport`). The command builds the .NET solution, then Playwright starts the stub (port 9091), the service (5180) and the UI (5174); each test arranges Calendly's responses through the stub in `e2e/calendlyStub.ts`. It needs the .NET 10 SDK, and a browser: run `npx playwright install chromium` once, or set `E2E_BROWSER_CHANNEL=chrome` (or `msedge`) to use an installed one. Run it from a shell with an uppercase drive letter, as above. No Calendly account or token is involved.
 
 ## Structure
 
-`src/App.tsx` is the application shell: its sidebar is the CTOP Setup Application's navigation, and Manage Availability is one of its pages. `src/main.tsx` wires in the availability client.
+`src/App.tsx` is the application shell: its sidebar is the CTOP Setup Application's navigation, and Manage Availability is one of its pages. `src/main.tsx` wires in the availability client (the HTTP one).
 
 The Manage Availability screen lives in `src/availability`:
 
@@ -28,7 +40,8 @@ The Manage Availability screen lives in `src/availability`:
 | `WeeklyHours.tsx` | Presentational Weekly Hours list (Monday to Sunday) |
 | `weeklyHoursRules.ts` | Day labels and range validation |
 | `availabilityClient.ts` | The single client interface: `loadAvailability`, `saveAvailability`, `getMeetingTimes` (TODOs for the open integration points live here) |
-| `mockAvailabilityClient.ts` | In-memory mock, can simulate save failure, custom or empty meeting times, and meeting-times failure |
+| `httpAvailabilityClient.ts` | `AvailabilityClient` over `/api/availability`; rejects with `UnsupportedScheduleError` for the service's unsupported-schedule problem and `ApiError` otherwise (`availabilityErrors.ts`) |
+| `mockAvailabilityClient.ts` | In-memory mock for component tests and the View Availability prototype; can simulate save failure, custom or empty meeting times, and meeting-times failure |
 | `clientContext.ts` / `AvailabilityClientProvider.tsx` | Hands the client to components; wired in `src/main.tsx` |
 | `MeetingTimes.tsx` | Available Meeting Times: slots from `getMeetingTimes` grouped by date, with loading, empty and error states; refetched after each successful Save Availability |
 | `types.ts` | Payload shapes, including room for Date-Specific Hours |
@@ -37,7 +50,7 @@ Components depend only on `AvailabilityClient`. A SchedulingService-backed clien
 
 ## Status and follow-ups
 
-- Delivers the UI only, against an in-memory mock; no SchedulingService or Calendly calls.
-- Follow-up: a SchedulingService-backed availability client to replace the mock in `src/main.tsx`.
-- Open integration points, to be settled with that client: the API contract, which system holds the master copy of availability, the clinician-to-Calendly mapping, and time-zone handling. The time zone is currently shown read-only from the client.
+- Loading is real: Manage Availability reads the Configured Clinician's default Calendly Schedule through the SchedulingService. Saving (`PUT /api/availability`) and Available Meeting Times (`GET /api/availability/meeting-times`) are not built in the service yet, so those show their existing error states until the later Tasks add them.
+- The service acts for one Configured Clinician; sign-in, own-data enforcement and the Clinician-to-Calendly mapping are still open.
+- The time zone is read from the Calendly Schedule and shown read-only.
 - Times are validated in 15-minute steps (`step=900`; 14:03 is flagged and blocks Save Availability). Follow-up outside this Initiative: replace the native time inputs with a Calendly-style dropdown of 15-minute slots.

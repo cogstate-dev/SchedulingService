@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useReducer, useState } from 'react'
+import { UnsupportedScheduleError } from './availabilityErrors'
 import { useAvailabilityClient } from './clientContext'
 import type { Availability, Day, TimeOfDay } from './types'
 import { DateSpecificHours } from './DateSpecificHours'
@@ -86,7 +87,7 @@ function reducer(state: Draft | null, action: Action): Draft | null {
   }
 }
 
-type LoadState = 'loading' | 'ready' | 'error'
+type LoadState = 'loading' | 'ready' | 'error' | 'unsupported'
 type SaveState = 'idle' | 'saving' | 'success' | 'error'
 
 export function ManageAvailability() {
@@ -106,8 +107,9 @@ export function ManageAvailability() {
         dispatch({ type: 'loaded', availability })
         setLoadState('ready')
       },
-      () => {
-        if (!cancelled) setLoadState('error')
+      (error: unknown) => {
+        if (cancelled) return
+        setLoadState(error instanceof UnsupportedScheduleError ? 'unsupported' : 'error')
       },
     )
     return () => {
@@ -142,14 +144,16 @@ export function ManageAvailability() {
     <main className="manage-availability">
       <header className="page-header">
         <h1>Manage Availability</h1>
-        <button
-          type="button"
-          className="primary"
-          onClick={save}
-          disabled={loadState !== 'ready' || hasErrors || saveState === 'saving'}
-        >
-          {saveState === 'saving' ? 'Saving…' : 'Save Availability'}
-        </button>
+        {loadState !== 'unsupported' && (
+          <button
+            type="button"
+            className="primary"
+            onClick={save}
+            disabled={loadState !== 'ready' || hasErrors || saveState === 'saving'}
+          >
+            {saveState === 'saving' ? 'Saving…' : 'Save Availability'}
+          </button>
+        )}
       </header>
 
       <div aria-live="polite">
@@ -179,6 +183,11 @@ export function ManageAvailability() {
             Retry
           </button>
         </div>
+      )}
+      {loadState === 'unsupported' && (
+        <p role="alert" className="banner failure">
+          This schedule uses hours this screen can't show. Manage it in Calendly.
+        </p>
       )}
       {loadState === 'ready' && draft && (
         <>

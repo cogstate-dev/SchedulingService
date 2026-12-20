@@ -1,0 +1,64 @@
+using System.Text.Json;
+using WireMock.RequestBuilders;
+using WireMock.ResponseBuilders;
+using WireMock.Server;
+using WireMock.Settings;
+
+namespace TestSupport;
+
+/// <summary>
+/// A stub of the Calendly HTTP API. Tests arrange responses with the helpers below; the end-to-end
+/// tests arrange them through WireMock's admin interface (<c>/__admin</c>) instead.
+/// </summary>
+public sealed class CalendlyStub : IDisposable
+{
+    private readonly WireMockServer _server;
+
+    private CalendlyStub(WireMockServer server) => _server = server;
+
+    /// <summary>Base URL to give the service as <c>Calendly:BaseUrl</c>.</summary>
+    public string BaseUrl => _server.Url!;
+
+    public static CalendlyStub Start(int? port = null, bool adminInterface = false) =>
+        new(WireMockServer.Start(new WireMockServerSettings
+        {
+            Port = port,
+            StartAdminInterface = adminInterface,
+        }));
+
+    public void Reset() => _server.Reset();
+
+    /// <summary>Answers the schedule list request for any user with the given schedules.</summary>
+    public void ReturnSchedules(params object[] schedules) =>
+        Respond(200, JsonSerializer.Serialize(new { collection = schedules, pagination = new { count = schedules.Length } }));
+
+    public void Respond(int status, string? body = null, IDictionary<string, string>? headers = null)
+    {
+        var response = Response.Create().WithStatusCode(status);
+        if (body is not null)
+        {
+            response = response.WithHeader("Content-Type", "application/json").WithBody(body);
+        }
+
+        foreach (var (name, value) in headers ?? new Dictionary<string, string>())
+        {
+            response = response.WithHeader(name, value);
+        }
+
+        _server.Given(Request.Create().WithPath("/user_availability_schedules").UsingGet()).RespondWith(response);
+    }
+
+    /// <summary>The query strings and Authorization headers of the schedule list requests received so far.</summary>
+    public IReadOnlyList<(string Query, string? Authorization)> ScheduleRequests() =>
+        _server.LogEntries
+            .Where(e => e.RequestMessage?.Path == "/user_availability_schedules")
+            .Select(e => (e.RequestMessage!.RawQuery ?? "", AuthorizationOf(e.RequestMessage)))
+            .ToList();
+
+    private static string? AuthorizationOf(WireMock.IRequestMessage request) =>
+        request.Headers is not null && request.Headers.TryGetValue("Authorization", out var values)
+            ? values.FirstOrDefault()
+            : null;
+
+    public void Dispose() => _server.Dispose();
+}

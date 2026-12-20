@@ -2,12 +2,12 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { AvailabilityClientProvider } from './availability/AvailabilityClientProvider'
-import { createMockAvailabilityClient } from './availability/mockAvailabilityClient'
+import { createHttpAvailabilityClient } from './availability/httpAvailabilityClient'
 import './index.css'
 
-// Open the app with ?mockSaveFail=1 to make the mock reject saves.
-const failSaves = new URLSearchParams(window.location.search).has('mockSaveFail')
-const client = createMockAvailabilityClient({ failSaves })
+// Talks to the SchedulingService through relative /api paths (Vite proxies them in development).
+// The mock client stays available for component tests and the View Availability prototype.
+const client = createHttpAvailabilityClient()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

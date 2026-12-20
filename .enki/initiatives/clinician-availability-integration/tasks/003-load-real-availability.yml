@@ -5,7 +5,7 @@ title: "Load a Clinician's real availability end to end in Manage Availability"
 type: implementation
 mode: autonomous
 dependencies: ["001"]
-status: todo
+status: done
 
 goal: >-
   Manage Availability in the CTOP Setup Application shows the configured
@@ -102,4 +102,28 @@ references:
     summary: How the app runs and is tested; uppercase drive-letter caveat.
   - path: SchedulingService/SchedulingService.slnx
     summary: The .NET 10 skeleton the service code fills.
-outputs: []
+outputs:
+  - path: SchedulingService/SchedulingService.Application/Abstractions/ICalendlyClient.cs
+    summary: The Calendly port; later Tasks add save and meeting-time operations here.
+  - path: SchedulingService/SchedulingService.Application/Abstractions/ICurrentClinician.cs
+    summary: The single seam for caller-to-Clinician resolution (Task 007 replaces its implementation).
+  - path: SchedulingService/SchedulingService.Infrastructure/Calendly/CalendlyScheduleTranslator.cs
+    summary: Default-schedule choice, translation and the one place that detects unsupported schedules (Task 004 reuses it).
+  - path: SchedulingService/SchedulingService.Infrastructure/Calendly/CalendlyClient.cs
+    summary: HTTP Calendly client and error translation (401/403/5xx/network, 429 with Retry-After).
+  - path: SchedulingService/SchedulingService/Middleware/ProblemDetailsExceptionHandler.cs
+    summary: Problem-details error shape and status mapping, including the unsupported-schedule type.
+  - path: SchedulingService/SchedulingService/Endpoints/AvailabilityEndpoints.cs
+    summary: GET /api/availability and its response shape.
+  - path: SchedulingService/TestSupport/CalendlyStub.cs
+    summary: WireMock.Net stub Calendly (also runnable as an exe for e2e) plus fakes and schedule JSON builders.
+  - path: manage-availability-ui/src/availability/httpAvailabilityClient.ts
+    summary: HttpAvailabilityClient; typed errors in availabilityErrors.ts.
+  - path: manage-availability-ui/e2e/manageAvailability.spec.ts
+    summary: Playwright tests (with calendlyStub.ts helpers); run with npm run test:e2e.
+  - path: manage-availability-ui/playwright.config.ts
+    summary: Starts stub Calendly, service and UI for the end-to-end tests.
+  - path: README.md
+    summary: Service configuration, user-secrets, run and error table.
+  - path: manage-availability-ui/README.md
+    summary: Real client, dev proxy and end-to-end test command.
