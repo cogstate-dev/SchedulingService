@@ -1,0 +1,24 @@
+$schema: "http://json-schema.org/draft-07/schema#"
+title: Common Enki Schema Definitions
+
+type: object
+definitions:
+
+  reference:
+    type: object
+    required: [path, summary]
+    description: Reference to a resource (file, document, URL, etc.).
+    properties:
+      path:
+        type: string
+        format: uri-reference
+        description: |
+          Reference location: URL or a relative path.
+          Relative paths starting with `./` or `../` are resolved relatively to the referring file.
+          Other relative paths are resolved from the repository root.
+      summary:
+        type: string
+        description: |
+          Brief summary of the reference aimed at helping humans and agents understand the relevance
+          to their current context and decide whether to consult the reference.
+          Keep concise: knowledge lives in references, not summaries.

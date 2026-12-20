@@ -1,0 +1,5 @@
+# Matches .gitattributes: LF everywhere, so git, dotnet format, Prettier and editors agree.
+root = true
+
+[*]
+end_of_line = lf

@@ -1,0 +1,122 @@
+$schema: "http://json-schema.org/draft-07/schema#"
+title: Enki Task Schema
+description: |
+  Task is a unit of work within an Initiative managed by Enki: a specific step towards completing the Initiative.
+  When authoring a Task, make it meaningfully detailed yet DRY and concise: give an executing agent enough to
+  act with confidence, but do not pad or restate what the schema, referenced artifacts, or skills already provide.
+
+type: object
+required: [id, title, status, dependencies, type, mode, goal, instructions, acceptance, references, skills, outputs]
+additionalProperties: false
+properties:
+  id:
+    type: string
+    pattern: '^[0-9]{3}$'
+    description: >-
+      Three-digit zero-padded identifier (e.g. `"001"`).
+
+      Planning: assign the next value above the highest existing id in the Initiative.
+      Never reuse or renumber IDs.
+
+  title:
+    type: string
+    description: Imperative mood title.
+
+  status:
+    type: string
+    enum: [todo, done]
+    description: >-
+      Current status.
+
+      Executing: set `done` only once every acceptance condition is genuinely met.
+      A `done` Task is frozen — never edit it; new understanding becomes new Tasks.
+
+  dependencies:
+    type: array
+    items:
+      $ref: "#/properties/id"
+    maxItems: 16
+    description: >-
+      IDs of blocking Tasks that must be completed before this one can start. May reference any Task, including done ones.
+
+      Planning: add a dependency only when this Task genuinely needs the other's output; avoid incidental chains that
+      force serial execution where none is required.
+
+      Executing: read each dependency's goal and outputs for upstream context; do not crawl its full history.
+
+  type:
+    type: string
+    enum: [architecture, implementation, design, review, documentation]
+    description: >-
+      Task category, acts as a guidance as to which capabilities or agents to invoke.
+
+  mode:
+    type: string
+    enum: [interactive, autonomous]
+    description: >-
+      Execution mode:
+      `interactive` when the Task needs live user collaboration (requirement elicitation, design sessions, decisions),
+      `autonomous` for agent-driven work that runs without user input.
+
+  goal:
+    type: string
+    description: >-
+      Statement of the intended outcome.
+
+      Planning: make detailed enough that the executing agent knows exactly what is expected and in what shape:
+      no guessing and no re-deriving planning decisions.
+
+  instructions:
+    type: string
+    format: markdown
+    description: >-
+      Behavioral guidance for an agent completing the Task.
+
+      Planning: guide the execution behavior when a specific recipe is required, e.g. how to sequence and combine the declared skills.
+      Executing: follow the guidance.
+
+  acceptance:
+    type: array
+    minItems: 1
+    items:
+      type: string
+    description: >-
+      Exhaustive list of conditions that must be satisfied for the Task to be considered complete.
+
+      Executing: before completing, verify each condition is genuinely met, and verify against these only (do not
+      invent extra checks).
+
+  references:
+    type: array
+    items:
+      $ref: ./common.schema.yml#/definitions/reference
+    description: >-
+      Relevant input resources (docs, prototypes, prior artifacts, upstream Task outputs, etc.).
+
+      Planning: embed a pointer only when the Task actually needs it.
+      If required context does not exist yet, front-load an artifact-producing Task as a dependency instead of pointing at something absent.
+
+      Executing: consult references first, then broader repository context on demand.
+
+  skills:
+    type: array
+    items:
+      type: string
+    maxItems: 5
+    description: >-
+      Skills that realize the Execution Guidance this Task needs.
+
+      Planning: choose the skills whose guidance the Task requires.
+
+      Executing: load and apply each one before acting.
+
+  outputs:
+    type: array
+    items:
+      $ref: ./common.schema.yml#/definitions/reference
+    description: >-
+      Curated pointers to the meaningful outputs (files or URLs) this Task created or changed. Empty until Task execution.
+
+      Executing: record the meaningful outputs here, and add any durable Artifact to the Initiative's Artifact Inventory.
+      Make this a helpful index of what has been changed, so downstream Tasks can locate upstream work without git archaeology.
+      May overlap with the Initiative's Artifact Inventory for durable Artifacts; that overlap is intentional.

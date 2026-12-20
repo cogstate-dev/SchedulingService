@@ -1,0 +1,52 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "002"
+title: "Add Date-Specific Hours to Manage Availability"
+type: implementation
+mode: autonomous
+dependencies: ["001"]
+status: done
+
+goal: >-
+  The Manage Availability screen has a Date-Specific Hours section where a
+  clinician can add, change and remove hours for particular dates. These
+  hours override Weekly Hours for those dates and are loaded and saved
+  together with Weekly Hours through the existing availability client
+  interface and mock.
+instructions: |
+  - Start from Task 001's outputs: host repository, how to run the app and
+    tests, and the screen, client interface and mock files. Follow the
+    layout, form-state, client and test conventions it established; extend
+    them, do not introduce parallel ones.
+  - Build from scratch; do not reuse any earlier prototype.
+  - Extend the availability payload with a list of date-specific entries
+    (date, start, end), keep it UI-oriented, and update the mock to return
+    and accept it. Keep the integration-phase TODOs at the client boundary;
+    make no backend, Calendly or time-zone decisions.
+  - Make it clear in the UI that a date's hours replace that weekday's
+    weekly hours.
+skills: []
+acceptance:
+  - The Date-Specific Hours section shows the clinician's date entries, sorted by date, with an empty state when there are none.
+  - A clinician can add an entry with a date, start time and end time, change an existing entry's times, and remove an entry.
+  - A missing date, a date that already has an entry, or an end time not after the start time is flagged, and Save Availability is blocked while any such error exists.
+  - Save Availability sends Weekly Hours and Date-Specific Hours together through the availability client interface, and both load back from the mock after reopening the screen within the session.
+  - Weekly Hours behavior from Task 001 is unchanged and its tests still pass.
+  - Automated tests cover add, change, remove, each validation case blocking Save, and the combined save payload; they pass.
+
+references:
+  - path: .enki/initiatives/clinician-availability-ui/initiative.yml
+    summary: Initiative brief, acceptance criteria and UI-only constraints.
+  - path: .enki/initiatives/clinician-availability-ui/tasks/001-weekly-hours-screen.yml
+    summary: Outputs locate the host app, screen, client interface, mock and conventions to extend.
+outputs:
+  - path: manage-availability-ui/src/availability/DateSpecificHours.tsx
+    summary: Date-Specific Hours section (sorted entries, empty state, add/change/remove, per-row override note and errors).
+  - path: manage-availability-ui/src/availability/dateSpecificHoursRules.ts
+    summary: Draft entry type with local id, validation (missing date, duplicate date, time range and 15-minute step), sort and weekday helpers.
+  - path: manage-availability-ui/src/availability/ManageAvailability.tsx
+    summary: Reducer extended with add/change/remove date entries; validation gate covers both sections; Save Availability sends weekly and date-specific hours together (sorted, local ids stripped).
+  - path: manage-availability-ui/src/availability/DateSpecificHours.test.tsx
+    summary: Tests for empty state, sorting, add, change, remove, each validation case blocking Save, and the combined save payload with reload within the session.
+  - path: manage-availability-ui/src/availability/ManageAvailability.css
+    summary: Styles for the Date-Specific Hours section. The payload type and mock client already carried dateSpecificHours from Task 001 and needed no change.

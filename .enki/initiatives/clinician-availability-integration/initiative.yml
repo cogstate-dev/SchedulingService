@@ -1,0 +1,72 @@
+# yaml-language-server: $schema: ../../schemas/initiative.schema.yml
+
+slug: "clinician-availability-integration"
+title: "Clinician Availability: View Availability and Calendly integration"
+status: active
+
+brief:
+  problem: >-
+    The CTOP Setup Application has a Manage Availability screen, but it runs
+    only against an in-memory mock: a clinician's hours are not saved anywhere
+    and are not connected to Calendly. There is also no read-only screen for a
+    clinician to simply view their availability, and it is not yet known
+    whether Calendly allows availability to be written through its API at all.
+  goal: >-
+    Clinicians view and manage their real availability in the CTOP Setup
+    Application, through the SchedulingService, with Calendly remaining the
+    booking engine. The application has a View Availability screen alongside
+    Manage Availability, and both work against real data.
+  acceptance:
+    - >-
+      A separate, read-only View Availability screen shows a clinician's weekly
+      hours, date-specific hours and the meeting times that result from them,
+      and is reachable from the application's navigation.
+    - >-
+      It is established, from the current Calendly API documentation, whether
+      availability (weekly hours and date-specific hours) can be written
+      through Calendly, and the resulting design is agreed with the Initiative
+      Owner, including the fallback if it cannot (for example view-only plus a
+      link to Calendly).
+    - >-
+      The SchedulingService (this repository, .NET 10) and a real client
+      replace the mock, with the API contract, the system that holds the master
+      copy of availability, how a Clinician is authenticated, the
+      clinician-to-Calendly mapping and time-zone handling decided and
+      documented.
+    - >-
+      A clinician can see and change only their own availability.
+    - >-
+      Both screens, Manage Availability and View Availability, are tested end
+      to end against the SchedulingService, with Calendly reached through a
+      test account or a recorded or stubbed Calendly boundary, as decided in
+      the design.
+  constraints:
+    - >-
+      Calendly remains the booking engine; the design must work within what the
+      Calendly API supports.
+    - >-
+      The Manage Availability screen already exists in `manage-availability-ui/`
+      (previous Initiative, clinician-availability-ui); UI changes beyond the
+      new View Availability screen and replacing the mock client are out of
+      scope, unless the agreed Calendly design requires Manage Availability to
+      change (for example, read-only with a link to Calendly).
+    - >-
+      Out of scope: a Calendly-style dropdown of 15-minute time slots; it stays
+      a separate follow-up.
+    - >-
+      Hours are shown in the time zone of the clinician's Calendly schedule,
+      unless the integration decisions change this.
+
+references:
+  - path: .enki/initiatives/clinician-availability-ui/initiative.yml
+    summary: Completed previous Initiative that delivered the Manage Availability screen against a mock client.
+  - path: manage-availability-ui/README.md
+    summary: Structure and follow-ups of the existing CTOP Setup Application (client interface, mock, screens).
+
+artifacts:
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/integration-design.md
+    summary: Calendly availability capability findings and integration design decisions (approved by the Owner).
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/view-availability-design.md
+    summary: DRAFT design notes for the read-only View Availability screen and its relation to Manage Availability (awaiting review and Owner approval).
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/view-availability-prototype/README.md
+    summary: Clickable View Availability prototype in the app's stack against the mock client; README says how to run it.

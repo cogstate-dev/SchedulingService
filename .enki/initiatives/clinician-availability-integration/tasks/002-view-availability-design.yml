@@ -1,0 +1,87 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "002"
+title: "Design the View Availability screen and how it differs from Manage Availability"
+type: design
+mode: interactive
+dependencies: []
+status: todo
+
+goal: >-
+  An agreed design for the read-only View Availability screen in the CTOP
+  Setup Application, captured as a minimal clickable prototype plus short
+  design notes at
+  `.enki/initiatives/clinician-availability-integration/artifacts/view-availability-design.md`.
+  The design settles what View Availability shows (Weekly Hours, Date-Specific
+  Hours and Available Meeting Times) and how it differs from Manage
+  Availability, how a Clinician moves between the two screens through the
+  application's navigation, its loading, empty and error states, and how it
+  holds up under both possible outcomes of the Calendly integration design
+  (Manage Availability stays editable, or becomes read-only with a link to
+  Calendly), including whether the two screens should then merge. The next
+  planning wave implements the screen from this design.
+instructions: |
+  1. **Start from what exists.** Read the Manage Availability screen and its
+     conventions in `manage-availability-ui/` (see its README): layout,
+     sections, the `AvailabilityClient` interface and mock, and the sidebar
+     navigation in `src/App.tsx`. View Availability reads data through the
+     same client interface; do not introduce a parallel data path.
+  2. **Prototype, then iterate with the user.** Follow the
+     enki-prototype-web-ui skill: build a minimal prototype in the app's own
+     stack (React + TypeScript + Vite, plain CSS) against the existing mock
+     client, show it early, and adjust it from the user's feedback. Keep the
+     prototype isolated from production code (as the skill directs); do not
+     add View Availability to the application's real navigation or change
+     Manage Availability in this Task.
+  3. **Questions to settle with the user**, recording each answer in the
+     design notes:
+     - Purpose and audience: when a Clinician uses View instead of Manage.
+     - Content and presentation: how Weekly Hours, Date-Specific Hours and
+       Available Meeting Times are shown read-only (for example a weekly
+       summary vs a calendar-style view), and how Date-Specific Hours
+       overriding Weekly Hours is made clear.
+     - Time zone: shown as on Manage Availability (read-only from the client).
+     - Navigation: the sidebar entry and any link between View and Manage.
+     - Loading, empty and error states, consistent with Manage Availability.
+     - Both Calendly outcomes: how View Availability relates to Manage
+       Availability if Manage stays editable, and if Manage becomes read-only
+       with a link to Calendly; recommend keep-separate or merge for the
+       second case. Task 001 runs in parallel and decides which outcome
+       applies; do not wait for it or pre-empt its decisions.
+  4. **Out of scope:** the SchedulingService, Calendly calls, any change to
+     the client interface, and the Calendly-style 15-minute dropdown.
+  5. **Domain.** Use the enki-with-domain skill to record "View Availability"
+     in `.enki/docs/domain.md`, consistent with the existing Manage
+     Availability entry.
+  6. Add the design notes (and the prototype, if the skill keeps it as an
+     Artifact) to the Initiative's `artifacts` list and record outputs,
+     including how to run the prototype.
+skills:
+  - enki-prototype-web-ui
+  - enki-with-domain
+acceptance:
+  - A clickable View Availability prototype runs in the CTOP Setup Application's stack against the existing mock client, and the user has reviewed it.
+  - The design notes exist at `.enki/initiatives/clinician-availability-integration/artifacts/view-availability-design.md`, are approved by the Initiative Owner, and record the answer to every question listed in the instructions.
+  - The notes state how View Availability relates to Manage Availability under both Calendly outcomes, with a keep-separate or merge recommendation for the read-only case.
+  - The term View Availability is defined in `.enki/docs/domain.md`.
+  - Production code in `manage-availability-ui/` is unchanged (no new navigation entry, no change to Manage Availability or the client interface); its tests still pass.
+  - The design notes are listed in the Initiative's `artifacts`, and the outputs say how to run the prototype.
+
+references:
+  - path: .enki/initiatives/clinician-availability-integration/initiative.yml
+    summary: Acceptance criterion for the read-only View Availability screen and the UI scope constraint.
+  - path: manage-availability-ui/README.md
+    summary: CTOP Setup Application structure, how to run and test, the client interface and mock.
+  - path: manage-availability-ui/src/availability/ManageAvailability.tsx
+    summary: The existing screen whose sections and states View Availability must differ from or reuse.
+  - path: manage-availability-ui/src/App.tsx
+    summary: The application's sidebar navigation where View Availability will later be added.
+  - path: .enki/initiatives/clinician-availability-ui/tasks/003-available-meeting-times.yml
+    summary: Outputs locate the Available Meeting Times section and its states.
+outputs:
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/view-availability-design.md
+    summary: DRAFT design notes with a recommended answer to every question; awaiting user review and Owner approval.
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/view-availability-prototype/README.md
+    summary: Clickable prototype (round 1, feedback strip still wired in). Run from manage-availability-ui/ with `npx vite --config ../.enki/initiatives/clinician-availability-integration/artifacts/view-availability-prototype/vite.config.ts`, then open http://localhost:5174.
+  - path: .enki/docs/domain.md
+    summary: Added the View Availability term.

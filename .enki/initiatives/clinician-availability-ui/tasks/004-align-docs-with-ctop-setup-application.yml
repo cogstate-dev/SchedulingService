@@ -1,0 +1,72 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "004"
+title: "Align app docs and comments with the CTOP Setup Application design"
+type: documentation
+mode: autonomous
+dependencies: ["001"]
+status: done
+
+goal: >-
+  The documentation and code comments in `manage-availability-ui/` describe
+  it as the CTOP Setup Application itself: a new application built from
+  scratch, whose sidebar is its real navigation and whose availability client
+  is wired in `src/main.tsx`. Nothing says the UI is a stand-in, that it was
+  built separately from the CTOP Setup Application, or that it will move into
+  a host application. The Calendly-style 15-minute dropdown is listed as a
+  follow-up outside this Initiative, and `.enki/docs/domain.md` defines the
+  CTOP Setup Application as a new application.
+instructions: |
+  - The updated Initiative brief is the source of truth: there is no existing
+    host application. Task 001's "standalone deviation" wording is outdated
+    but frozen; do not edit Task 001 or any other existing Task.
+  - Change wording only. Do not change behaviour, UI text, layout or tests.
+  - Fix at least these places:
+    - `manage-availability-ui/src/App.tsx`: the doc comment calling the
+      sidebar a "stand-in navigation shell" that a host app will replace.
+    - `manage-availability-ui/README.md`: the intro ("separately from the
+      CTOP Setup Application … meant to be moved"), the `App.tsx` row and the
+      integration note under Structure, and "Status and follow-ups"
+      ("Pending: integration into the CTOP Setup Application").
+  - Search `manage-availability-ui/` (excluding `node_modules` and `dist`)
+    for any other wording that implies a separate host or a later move, such
+    as "standalone", "host", "stand-in" or "move into", and fix it.
+  - Keep the open integration points (SchedulingService-backed client, API
+    contract, master copy, clinician-to-Calendly mapping, time zones) as
+    follow-ups. A real SchedulingService client replaces the mock in
+    `src/main.tsx`; that is still accurate.
+  - In "Status and follow-ups", list the Calendly-style 15-minute dropdown as
+    a follow-up outside this Initiative; times are currently validated in
+    15-minute steps.
+  - Use the enki-with-domain skill to sharpen the CTOP Setup Application
+    entry in `.enki/docs/domain.md`: a new application, built from scratch,
+    in which clinicians and administrators configure their setup, and the
+    home of the Manage Availability screen.
+  - Run the tests and the build from a path with an uppercase drive letter
+    (see the README).
+skills:
+  - enki-with-domain
+acceptance:
+  - "`manage-availability-ui/README.md` describes the app as the CTOP Setup Application, built from scratch, and contains no wording saying it is separate from that application, will be moved into it, or awaits integration into it."
+  - The doc comment in `manage-availability-ui/src/App.tsx` describes the sidebar as the CTOP Setup Application's navigation, not a stand-in for a host app.
+  - No other file in `manage-availability-ui/` (excluding `node_modules` and `dist`) implies a separate host application or a later move.
+  - The README's follow-ups list the SchedulingService-backed client and the open integration points, and list the Calendly-style 15-minute dropdown as outside this Initiative.
+  - "`.enki/docs/domain.md` defines the CTOP Setup Application as a new application built from scratch and the home of Manage Availability."
+  - No behaviour, UI text or test changed; `npm test` and `npm run build` pass.
+  - No existing Task file was modified.
+
+references:
+  - path: .enki/initiatives/clinician-availability-ui/initiative.yml
+    summary: Updated brief, which establishes manage-availability-ui as the CTOP Setup Application and puts the 15-minute dropdown out of scope.
+  - path: .enki/initiatives/clinician-availability-ui/tasks/001-weekly-hours-screen.yml
+    summary: Outputs locate the README, the app shell and how to run tests; its standalone wording is the outdated framing being corrected.
+outputs:
+  - path: manage-availability-ui/README.md
+    summary: >-
+      Describes the app as the CTOP Setup Application, built from scratch; Structure covers the App.tsx shell
+      (the application's navigation) and src/main.tsx wiring; follow-ups list the SchedulingService-backed client,
+      the open integration points, and the Calendly-style 15-minute dropdown as outside this Initiative.
+  - path: manage-availability-ui/src/App.tsx
+    summary: Doc comment describes the sidebar as the CTOP Setup Application's navigation (comment-only change).
+  - path: .enki/docs/domain.md
+    summary: CTOP Setup Application defined as a new application, built from scratch, and the home of Manage Availability.

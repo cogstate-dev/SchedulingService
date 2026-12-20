@@ -1,0 +1,51 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "003"
+title: "Show Available Meeting Times on Manage Availability"
+type: implementation
+mode: autonomous
+dependencies: ["001"]
+status: done
+
+goal: >-
+  The Manage Availability screen has an Available Meeting Times section that
+  lists the meeting-time slots returned by the availability client
+  interface, grouped by date, with loading, empty and error states, and
+  refreshes after a successful Save Availability.
+instructions: |
+  - Start from Task 001's outputs: host repository, how to run the app and
+    tests, and the screen, client interface and mock files. Follow the
+    layout, client and test conventions it established.
+  - Build from scratch; do not reuse any earlier prototype.
+  - Use the client's meeting-times method from Task 001, adjusting its
+    UI-oriented shape (date, start, end per slot) if needed. The mock supplies
+    the slots and must be able to simulate empty and error responses. The UI
+    does not compute slots from the hours; that belongs to the later
+    integration phase.
+  - Make no backend, Calendly or time-zone decisions; keep the integration
+    TODOs at the client boundary.
+skills: []
+acceptance:
+  - The Available Meeting Times section shows a loading state while slots are being fetched, then the slots from the mock grouped by date with readable start and end times.
+  - When the mock returns no slots, an empty state is shown; when it fails, an error state is shown without breaking the rest of the screen.
+  - After a successful Save Availability, the slots are fetched again and the list updates.
+  - Weekly Hours behavior from Task 001 is unchanged and its tests still pass.
+  - Automated tests cover the loading, populated, empty and error states and the refresh after save; they pass.
+
+references:
+  - path: .enki/initiatives/clinician-availability-ui/initiative.yml
+    summary: Initiative brief, acceptance criteria and UI-only constraints.
+  - path: .enki/initiatives/clinician-availability-ui/tasks/001-weekly-hours-screen.yml
+    summary: Outputs locate the host app, screen, client interface, mock and conventions to extend.
+outputs:
+  - path: manage-availability-ui/src/availability/MeetingTimes.tsx
+    summary: Available Meeting Times section (loading, grouped-by-date list, empty, error with retry); refetches when its refreshKey changes.
+  - path: manage-availability-ui/src/availability/ManageAvailability.tsx
+    summary: Renders MeetingTimes and bumps its refreshKey after each successful Save Availability.
+  - path: manage-availability-ui/src/availability/types.ts
+    summary: MeetingTime reshaped to UI-oriented date ("YYYY-MM-DD"), start and end ("HH:mm"); no time-zone conversion in the UI.
+  - path: manage-availability-ui/src/availability/mockAvailabilityClient.ts
+    summary: Mock can return custom or empty slots (setMeetingTimes, meetingTimes option) and fail (setMeetingTimesFailure, failMeetingTimes option).
+  - path: manage-availability-ui/src/availability/MeetingTimes.test.tsx
+    summary: Tests for loading, populated, empty, error with retry, and refresh after a successful (not failed) save.
+

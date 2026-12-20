@@ -1,0 +1,20 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "001"
+title: ""
+type: implementation
+mode: interactive
+dependencies: []
+status: todo
+
+goal: >-
+  TBD
+instructions: ""
+skills: []
+acceptance:
+  - TBD
+
+references:
+  - path: ""
+    summary: TBD
+outputs: []
