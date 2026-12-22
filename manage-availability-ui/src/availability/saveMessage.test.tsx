@@ -2,20 +2,24 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { AvailabilityClientProvider } from './AvailabilityClientProvider'
-import { ManageAvailability } from './ManageAvailability'
+import { AvailabilityScreen } from './AvailabilityScreen'
 import { createMockAvailabilityClient } from './mockAvailabilityClient'
 
 function setup() {
   const client = createMockAvailabilityClient({ latencyMs: 0 })
   render(
     <AvailabilityClientProvider client={client}>
-      <ManageAvailability />
+      <AvailabilityScreen />
     </AvailabilityClientProvider>,
   )
   return { client, user: userEvent.setup() }
 }
 
-const ready = () => screen.findByRole('switch', { name: 'Monday' })
+/** Waits for the view, then turns on edit mode. */
+async function ready() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit availability' }))
+  await screen.findByRole('switch', { name: 'Monday' })
+}
 const save = (user: ReturnType<typeof userEvent.setup>) =>
   user.click(screen.getByRole('button', { name: 'Save Availability' }))
 const status = () => screen.findByRole('status')
@@ -26,7 +30,7 @@ async function addDate(user: ReturnType<typeof userEvent.setup>, date: string) {
   await user.type(input, date)
 }
 
-describe('Manage Availability – save success messages', () => {
+describe('Availability – save success messages', () => {
   it('says "Working hours saved." when only Weekly Hours changed', async () => {
     const { user } = setup()
     await ready()
@@ -78,13 +82,16 @@ describe('Manage Availability – save success messages', () => {
     await save(user)
     expect(await status()).toHaveTextContent(/^Working hours saved\.$/)
 
+    await ready()
     await save(user)
     expect(await status()).toHaveTextContent(/^Availability saved\.$/)
 
+    await ready()
     await addDate(user, '2027-02-15')
     await save(user)
     expect(await status()).toHaveTextContent(/^Date-specific hours saved\.$/)
 
+    await ready()
     await user.click(screen.getByRole('button', { name: 'Remove date 2027-02-15' }))
     await save(user)
     expect(await status()).toHaveTextContent(/^Date-specific hours saved\.$/)

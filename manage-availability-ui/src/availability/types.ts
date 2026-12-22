@@ -33,11 +33,3 @@ export interface Availability {
   weeklyHours: WeeklyHoursDay[]
   dateSpecificHours: DateSpecificHoursEntry[]
 }
-
-/** One Available Meeting Times slot, as supplied by the client for display. */
-export interface MeetingTime {
-  /** Calendar date of the slot, "YYYY-MM-DD". */
-  date: string
-  start: TimeOfDay
-  end: TimeOfDay
-}

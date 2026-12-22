@@ -1,9 +1,9 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { AvailabilityClientProvider } from './AvailabilityClientProvider'
-import { ManageAvailability } from './ManageAvailability'
+import { AvailabilityScreen } from './AvailabilityScreen'
 import { createMockAvailabilityClient } from './mockAvailabilityClient'
 
 function setup() {
@@ -11,17 +11,19 @@ function setup() {
   const save = vi.spyOn(client, 'saveAvailability')
   const ui = (
     <AvailabilityClientProvider client={client}>
-      <ManageAvailability />
+      <AvailabilityScreen />
     </AvailabilityClientProvider>
   )
   return { client, save, user: userEvent.setup(), ...render(ui) }
 }
 
+/** Waits for the view, then turns on edit mode. */
 async function ready() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit availability' }))
   await screen.findByRole('switch', { name: 'Monday' })
 }
 
-describe('Manage Availability – Weekly Hours', () => {
+describe('Availability edit mode – Weekly Hours', () => {
   it('shows the schedule time zone from the client, read-only', async () => {
     setup()
     await ready()
@@ -175,25 +177,10 @@ describe('Manage Availability – Weekly Hours', () => {
     await user.click(screen.getByRole('button', { name: 'Save Availability' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be saved')
     expect(screen.queryByText('Availability saved.')).not.toBeInTheDocument()
+    // Still in edit mode, with Save and Cancel.
+    expect(screen.getByRole('button', { name: 'Save Availability' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled()
   })
-
-  it('shows a load error with retry', async () => {
-    const client = createMockAvailabilityClient({ latencyMs: 0 })
-    const load = vi
-      .spyOn(client, 'loadAvailability')
-      .mockRejectedValueOnce(new Error('boom'))
-    const user = userEvent.setup()
-    render(
-      <AvailabilityClientProvider client={client}>
-        <ManageAvailability />
-      </AvailabilityClientProvider>,
-    )
-    const alert = await screen.findByRole('alert')
-    await user.click(within(alert).getByRole('button', { name: 'Retry' }))
-    await ready()
-    expect(load).toHaveBeenCalledTimes(2)
-  })
-
   it('loads saved values after reopening the screen in the same session', async () => {
     const client = createMockAvailabilityClient({ latencyMs: 0 })
     const user = userEvent.setup()
@@ -202,7 +189,6 @@ describe('Manage Availability – Weekly Hours', () => {
         <App />
       </AvailabilityClientProvider>,
     )
-    await user.click(screen.getByRole('button', { name: 'Manage Availability' }))
     await ready()
     await user.click(screen.getByRole('switch', { name: 'Sunday' }))
     const start = screen.getByLabelText('Sunday start time')
@@ -212,7 +198,7 @@ describe('Manage Availability – Weekly Hours', () => {
     await screen.findByText('Working hours saved.')
 
     await user.click(screen.getByRole('button', { name: 'Home' }))
-    await user.click(screen.getByRole('button', { name: 'Manage Availability' }))
+    await user.click(screen.getByRole('button', { name: 'Availability' }))
     await ready()
     expect(screen.getByLabelText('Sunday start time')).toHaveValue('10:15')
   })

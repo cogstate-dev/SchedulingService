@@ -3,13 +3,13 @@
 ## Language
 
 **CTOP Setup Application**:
-A new application, built from scratch, in which clinicians and administrators configure their setup; the home of the Manage Availability screen.
+A new application, built from scratch, in which clinicians and administrators configure their setup; the home of the single availability screen, which has View Availability and Manage Availability as its two modes.
 
 **Clinician**:
 A person who conducts meetings and whose availability is managed.
 
 **Manage Availability**:
-The screen where a Clinician views and edits their availability and sees the resulting Available Meeting Times.
+The edit mode of the availability screen, in which a Clinician changes their Weekly Hours and Date-Specific Hours in place, then saves or cancels; Cancel discards unsaved changes.
 
 **Weekly Hours**:
 A Clinician's recurring availability for each day of the week, Monday to Sunday; a day is either unavailable or available between a start and an end time.
@@ -36,4 +36,4 @@ The single Clinician a proof-of-concept deployment acts for, named by its setup 
 The link between a Clinician in the CTOP estate and that person's user in Calendly.
 
 **View Availability**:
-The read-only screen where a Clinician sees their Weekly Hours, Date-Specific Hours and Available Meeting Times without being able to change them; the counterpart of Manage Availability.
+The read-only default mode of the availability screen, in which a Clinician sees their saved Weekly Hours and Date-Specific Hours without being able to change them; the counterpart of Manage Availability, entered from it by saving or cancelling.

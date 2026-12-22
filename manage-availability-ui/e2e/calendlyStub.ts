@@ -100,37 +100,3 @@ export function utcDate(days = 0): string {
   d.setUTCDate(d.getUTCDate() + days)
   return d.toISOString().slice(0, 10)
 }
-
-const arrangeGet = (path: string, status: number, body: unknown, headers: Record<string, string> = {}) =>
-  admin('/mappings', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      Request: { Path: path, Methods: ['GET'] },
-      Response: { StatusCode: status, Headers: { 'Content-Type': 'application/json', ...headers }, BodyAsJson: body },
-    }),
-  })
-
-/** Makes the stub answer the event type read for any event type with this duration in minutes. */
-export const arrangeEventType = (durationMinutes: number) =>
-  arrangeGet('/event_types/*', 200, { resource: { duration: durationMinutes } })
-
-/** Makes the stub answer the available-times request with a slot at each UTC start, e.g. "2026-12-21T15:00:00Z". */
-export const arrangeAvailableTimes = (...starts: string[]) =>
-  arrangeGet('/event_type_available_times', 200, {
-    collection: starts.map((start_time) => ({ status: 'available', invitees_remaining: 1, start_time })),
-  })
-
-/** Makes the stub answer the available-times request with this status and body. */
-export const arrangeAvailableTimesResponse = (status: number, body: unknown, headers: Record<string, string> = {}) =>
-  arrangeGet('/event_type_available_times', status, body, headers)
-
-/** The query strings of the available-times requests the stub has received since the last reset. */
-export async function receivedAvailableTimesQueries(): Promise<URLSearchParams[]> {
-  const response = await fetch(`${ADMIN}/requests`)
-  if (!response.ok) throw new Error(`Stub admin /requests answered ${response.status}`)
-  const entries = (await response.json()) as { Request: { Path: string; Query?: Record<string, string[]> } }[]
-  return entries
-    .filter((e) => e.Request.Path === '/event_type_available_times')
-    .map((e) => new URLSearchParams(Object.entries(e.Request.Query ?? {}).map(([k, v]) => [k, v[0] ?? ''])))
-}

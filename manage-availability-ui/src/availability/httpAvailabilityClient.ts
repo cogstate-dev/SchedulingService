@@ -1,7 +1,7 @@
 import type { AvailabilityClient } from './availabilityClient'
 import { ApiError, UNSUPPORTED_SCHEDULE_TYPE, UnsupportedScheduleError } from './availabilityErrors'
 import type { ProblemDetails } from './availabilityErrors'
-import type { Availability, MeetingTime } from './types'
+import type { Availability } from './types'
 
 export interface HttpClientOptions {
   /** Prefix for the API paths; empty for same-origin `/api/...` (the dev proxy or a reverse proxy). */
@@ -43,12 +43,6 @@ export function createHttpAvailabilityClient(options: HttpClientOptions = {}): A
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(availability),
       })
-    },
-    async getMeetingTimes() {
-      const response = await request('/api/availability/meeting-times', {
-        headers: { Accept: 'application/json' },
-      })
-      return (await response.json()) as MeetingTime[]
     },
   }
 }

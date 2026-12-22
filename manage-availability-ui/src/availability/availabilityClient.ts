@@ -1,4 +1,4 @@
-import type { Availability, MeetingTime } from './types'
+import type { Availability } from './types'
 
 /**
  * The only way UI components reach availability data. The app wires in a
@@ -12,6 +12,4 @@ export interface AvailabilityClient {
   loadAvailability(): Promise<Availability>
   /** Sends the full availability; rejects when the save fails. */
   saveAvailability(availability: Availability): Promise<void>
-  /** The Available Meeting Times slots; computed by the backend, never by the UI. */
-  getMeetingTimes(): Promise<MeetingTime[]>
 }

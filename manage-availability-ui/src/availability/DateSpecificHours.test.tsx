@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import { AvailabilityClientProvider } from './AvailabilityClientProvider'
-import { ManageAvailability } from './ManageAvailability'
+import { AvailabilityScreen } from './AvailabilityScreen'
 import { createMockAvailabilityClient } from './mockAvailabilityClient'
 import type { Availability } from './types'
 
@@ -18,13 +18,15 @@ function setup(seed?: Availability['dateSpecificHours']) {
   }
   render(
     <AvailabilityClientProvider client={client}>
-      <ManageAvailability />
+      <AvailabilityScreen />
     </AvailabilityClientProvider>,
   )
   return { client, save, user: userEvent.setup() }
 }
 
+/** Waits for the view, then turns on edit mode. */
 async function ready() {
+  await userEvent.click(await screen.findByRole('button', { name: 'Edit availability' }))
   await screen.findByRole('switch', { name: 'Monday' })
 }
 
@@ -46,7 +48,7 @@ async function addEntry(user: ReturnType<typeof userEvent.setup>, date: string) 
   setDate('Date for new date', date)
 }
 
-describe('Manage Availability – Date-Specific Hours', () => {
+describe('Availability edit mode – Date-Specific Hours', () => {
   it('shows an empty state when there are no entries', async () => {
     setup()
     await ready()
@@ -169,7 +171,6 @@ describe('Manage Availability – Date-Specific Hours', () => {
         <App />
       </AvailabilityClientProvider>,
     )
-    await user.click(screen.getByRole('button', { name: 'Manage Availability' }))
     await ready()
     await user.click(screen.getByRole('switch', { name: 'Saturday' }))
     await addEntry(user, '2027-05-20')
@@ -186,7 +187,7 @@ describe('Manage Availability – Date-Specific Hours', () => {
     ])
 
     await user.click(screen.getByRole('button', { name: 'Home' }))
-    await user.click(screen.getByRole('button', { name: 'Manage Availability' }))
+    await user.click(screen.getByRole('button', { name: 'Availability' }))
     await ready()
     expect(screen.getByRole('switch', { name: 'Saturday' })).toBeChecked()
     expect(screen.getByLabelText('Date for date 2027-04-01')).toBeInTheDocument()

@@ -90,14 +90,4 @@ describe('HTTP availability client', () => {
 
     await expect(client.saveAvailability(availability)).rejects.toMatchObject({ status: 422 })
   })
-
-  it('gets meeting times from GET /api/availability/meeting-times', async () => {
-    const times = [{ date: '2026-12-21', start: '09:00', end: '09:30' }]
-    const fetchMock = vi.fn().mockResolvedValue(Response.json(times))
-    const client = createHttpAvailabilityClient({ fetch: fetchMock })
-
-    await expect(client.getMeetingTimes()).resolves.toEqual(times)
-
-    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/availability/meeting-times')
-  })
 })

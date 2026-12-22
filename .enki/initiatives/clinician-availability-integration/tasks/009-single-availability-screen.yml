@@ -1,0 +1,151 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "009"
+title: "Merge View and Manage Availability into one screen with inline edit, and land the meeting-times and Next 14 days descope"
+type: implementation
+mode: autonomous
+dependencies: ["008"]
+status: done
+
+goal: >-
+  The CTOP Setup Application has one "Availability" screen in place of the
+  separate View Availability and Manage Availability pages. By default it
+  shows the Configured Clinician's saved Working Hours and Date-Specific
+  Hours read-only, with the time zone and the Date-Specific Hours replacement
+  wording. "Edit availability" turns the same controls on that screen
+  editable in place, with Save and Cancel: Cancel discards unsaved edits and
+  returns to view mode; Save uses the existing save flow and success messages,
+  then returns to view mode showing the saved hours; a failed save shows the
+  existing failure banner and stays in edit mode. Available Meeting Times and
+  the Next 14 days list are gone from the UI (the uncommitted descope in the
+  working tree is kept and completed). Nothing changes in the
+  SchedulingService, API, `AvailabilityClient` or Calendly integration.
+instructions: |
+  Settled at planning (Product Owner and Owner, 2026-12-22), not to be
+  re-decided. The behavior is recorded in the amendment at the top of
+  `view-availability-design.md`; follow it.
+
+  1. **Start from the working tree.** The uncommitted descope (removal of
+     `MeetingTimes`, `getMeetingTimes`, the Next 14 days list and their
+     tests, with README edits) is intended. Keep it and build on it; do not
+     restore any of it. Do not commit or push.
+  2. **One screen.** Replace the "View Availability" and "Manage Availability"
+     sidebar items with one "Availability" item; keep "Home". Availability
+     stays the default page. No cross-links between view and edit (remove
+     the `onView` / `onEdit` page navigation). How the two components are
+     combined (one component with a mode, or a shell rendering the existing
+     view and editor parts) is the implementer's choice; prefer reusing the
+     existing Weekly Hours, Date-Specific Hours and read-only rendering over
+     rewriting them.
+  3. **View mode.** Same read-only content as View Availability today, minus
+     meeting times and Next 14 days: Weekly hours (Monday to Sunday,
+     "Unavailable" when off), upcoming Date-Specific Hours with "Replaces
+     your … weekly hours … on this date.", empty text "No date-specific
+     hours.", and "Time zone: <zone>". Existing loading, load-error (with
+     Retry) and unsupported-schedule messages keep their wording.
+     "Edit availability" is shown only when the availability is loaded and
+     supported (not while loading, after a load error, or for an unsupported
+     schedule).
+  4. **Edit mode.** The existing Manage form controls, validation and
+     disabled-Save rules, started from the last loaded or saved
+     availability. Save and Cancel are visible.
+     - **Cancel:** discards unsaved edits without a confirmation prompt and
+       returns to view mode showing the last loaded or saved hours.
+     - **Save success:** shows the existing success message from
+       `saveMessage.ts` (baseline rules from Task 008 unchanged), returns to
+       view mode and shows the saved hours. Whether the view uses the saved
+       values or re-fetches is the implementer's choice; a page reload must
+       show the same hours. The success message stays visible in view mode
+       until the next edit begins.
+     - **Save failure:** shows the existing failure banner and stays in edit
+       mode with the edits intact.
+  5. **Tests.**
+     - Component tests (mock client): view mode content and states; Edit
+       shown only when loaded and supported; entering edit mode; Cancel
+       discards edits; Save success shows each message case already covered
+       by Task 008 and returns to view mode with the saved hours; Save
+       failure stays in edit mode. Adapt or merge the existing
+       ManageAvailability, DateSpecificHours, ViewAvailability and
+       saveMessage tests; delete tests that only covered removed pages or
+       navigation.
+     - Playwright against the real SchedulingService with stubbed Calendly:
+       loaded view; Edit → change a weekday → Save → "Working hours saved.",
+       back in view mode with the new hours, and the same after reload; Edit
+       → add a Date-Specific Hours entry → Save → "Date-specific hours
+       saved.", and view mode (also after reload) shows that entry replacing
+       only that date's weekly hours while the Weekly hours list is
+       unchanged; Edit → change → Cancel → original hours, no PUT sent;
+       Calendly rejects the save → failure banner, still in edit mode; load
+       error with Retry; unsupported schedule shows its message and no
+       Edit. Keep the existing save scenarios (past date dropped, schedule
+       turning unsupported never overwritten) working in the new flow.
+       Remove `e2e/navigation.ts` if nothing needs it.
+  6. **Docs.**
+     - `manage-availability-ui/README.md`: one Availability screen with view
+       and edit modes; no meeting times or Next 14 days; update the screens
+       and files tables.
+     - Root `README.md`: one sentence that the UI no longer calls
+       `GET /api/availability/meeting-times` (the endpoint and its
+       `ConfiguredClinician:EventTypeUri` setting stay documented).
+     - `.enki/docs/domain.md`: update the Manage Availability and View
+       Availability terms to the single screen with view and edit modes, and
+       drop "sees the resulting Available Meeting Times" from the screen
+       definition. Keep the Available Meeting Times and Event Type terms,
+       since the service still provides them. Use the enki-with-domain
+       guidance for the term edits.
+     - Do not edit `view-availability-design.md` (already amended at
+       planning) or the prototype.
+  7. No change under `SchedulingService/`. No save against a real Calendly
+     account (Initiative constraint).
+  8. Playwright Chromium is not installed on this machine; run end-to-end
+     tests with `E2E_BROWSER_CHANNEL=msedge` (as Task 008 did).
+  9. Record outputs, and keep the Initiative's artifact list accurate.
+skills:
+  - enki-with-domain
+acceptance:
+  - "The sidebar shows \"Home\" and one \"Availability\" item; there are no separate View Availability and Manage Availability pages and no navigation between them. Availability is the default page."
+  - "View mode shows the saved Working Hours, upcoming Date-Specific Hours with the replacement wording, \"No date-specific hours.\" when there are none, and \"Time zone: <zone>\", read-only. It shows no Available Meeting Times and no Next 14 days list."
+  - "The existing loading, load-error (with Retry) and unsupported-schedule messages are unchanged in wording. \"Edit availability\" appears only when availability is loaded and supported."
+  - "\"Edit availability\" makes the same controls editable in place, starting from the last loaded or saved availability, with Save and Cancel; validation and disabled-Save rules are unchanged."
+  - "Cancel discards unsaved edits without a confirmation prompt and returns to view mode with the last loaded or saved hours; no save request is sent."
+  - "A successful Save shows the existing success message (\"Working hours saved.\", \"Date-specific hours saved.\", both, or \"Availability saved.\", per Task 008's baseline rules), returns to view mode and shows the saved hours, which a page reload also shows. A failed Save shows the existing failure banner and stays in edit mode with the edits intact."
+  - "Component tests cover view mode, Edit visibility, Cancel, Save success returning to view mode, and Save failure staying in edit mode. Tests for removed pages, navigation, meeting times and Next 14 days are removed."
+  - "Playwright scenarios pass against the real SchedulingService with stubbed Calendly: loaded view; Weekly Hours edited and saved with \"Working hours saved.\" and shown in view mode and after reload; a Date-Specific Hours entry saved with \"Date-specific hours saved.\" and shown in view mode and after reload as replacing only that date's weekly hours; Cancel restoring the original hours with no PUT; a rejected save staying in edit mode; load error with Retry; unsupported schedule with no Edit; the existing past-date and never-overwrite-unsupported save scenarios."
+  - "`manage-availability-ui/README.md`, the root `README.md` and the screen terms in `.enki/docs/domain.md` describe one Availability screen with view and edit modes and no meeting times or Next 14 days in the UI."
+  - "Nothing under `SchedulingService/` changes, and the `AvailabilityClient` interface stays `loadAvailability` and `saveAvailability`."
+  - "`npm test`, `npm run lint`, `npm run build` and `npm run test:e2e` in `manage-availability-ui/` pass, and `dotnet test` for the solution still passes."
+
+references:
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/view-availability-design.md
+    summary: The amendment at the top (2026-12-22) is the agreed behavior for the single screen; the original notes below it are history.
+  - path: .enki/initiatives/clinician-availability-integration/initiative.yml
+    summary: Amended acceptance 1 and 6, and the constraint keeping the meeting-times endpoint unused by the UI.
+  - path: .enki/initiatives/clinician-availability-integration/tasks/008-save-success-messages.yml
+    summary: Save-message baseline rules and outputs (saveMessage.ts, save Playwright spec) that the merged screen must keep.
+  - path: .enki/initiatives/clinician-availability-integration/tasks/006-view-availability-screen.yml
+    summary: Outputs locate ViewAvailability, its read-only formatting helpers, App.tsx navigation and e2e/navigation.ts.
+  - path: manage-availability-ui/README.md
+    summary: App structure and the descope edits already in the working tree.
+  - path: .enki/docs/domain.md
+    summary: Screen terms to update (Manage Availability, View Availability).
+outputs:
+  - path: manage-availability-ui/src/availability/AvailabilityScreen.tsx
+    summary: The single Availability screen. Loads through the client, holds the last loaded or saved availability (sorted, in the shape sent to saveAvailability), shows view mode by default and switches to edit mode via "Edit availability" (shown only when loaded and supported). After a successful save it uses the saved values (no re-fetch), shows saveSuccessMessage against the previous baseline in view mode until the next edit begins. Keeps the loading, load-error (Retry) and unsupported messages.
+  - path: manage-availability-ui/src/availability/AvailabilityReadOnly.tsx
+    summary: Read-only rendering (time zone, Weekly hours, upcoming Date-Specific Hours with replacement wording), formerly ViewAvailability.tsx minus loading, navigation, meeting times and Next 14 days.
+  - path: manage-availability-ui/src/availability/AvailabilityEditor.tsx
+    summary: Edit mode, formerly ManageAvailability.tsx. Starts from the given availability, has Save Availability and Cancel, same validation; failed save shows the failure banner and stays editable; success calls onSaved. Cancel calls onCancel without a prompt.
+  - path: manage-availability-ui/src/App.tsx
+    summary: Sidebar is Home and Availability (default); onView/onEdit navigation removed.
+  - path: manage-availability-ui/src/availability/AvailabilityScreen.test.tsx
+    summary: Component tests for view content, states, Edit visibility, entering edit mode, Cancel, save success returning to view mode, failure staying in edit mode, and the sidebar. Replaces ViewAvailability.test.tsx and ManageAvailabilityLoadFailures.test.tsx.
+  - path: manage-availability-ui/src/availability/AvailabilityEditor.test.tsx
+    summary: Edit-mode Weekly Hours tests (formerly ManageAvailability.test.tsx), entered through the screen. DateSpecificHours.test.tsx and saveMessage.test.tsx adapted the same way (saveMessage re-enters edit mode between saves).
+  - path: manage-availability-ui/e2e/saveAvailability.spec.ts
+    summary: Playwright scenarios for the merged flow - weekly save back in view mode and after reload, date-specific save shown as replacing only that date, Cancel with no PATCH, rejected save staying in edit mode, past date dropped, never overwriting a schedule that became unsupported, no Edit for an unsupported schedule. viewAvailability.spec.ts and manageAvailability.spec.ts adapted; e2e/editMode.ts (openEdit) replaces e2e/navigation.ts. Run with E2E_BROWSER_CHANNEL=msedge.
+  - path: manage-availability-ui/README.md
+    summary: Describes the one Availability screen with view and edit modes, and updated screens and files tables.
+  - path: README.md
+    summary: One sentence that the UI no longer calls GET /api/availability/meeting-times.
+  - path: .enki/docs/domain.md
+    summary: Manage Availability and View Availability redefined as the edit and view modes of the one availability screen; Available Meeting Times and Event Type kept.

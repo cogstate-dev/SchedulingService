@@ -1,4 +1,4 @@
-﻿import { expect, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import {
   arrangeSchedules,
   arrangeSchedulesResponse,
@@ -9,7 +9,7 @@ import {
   schedule,
   wday,
 } from './calendlyStub.ts'
-import { openManage } from './navigation.ts'
+import { openEdit } from './editMode.ts'
 
 // The real UI, the real SchedulingService and a stub Calendly HTTP server; each test arranges what Calendly says.
 
@@ -17,7 +17,7 @@ test.beforeEach(resetStub)
 
 const UNSUPPORTED = "This schedule uses hours this screen can't show. Manage it in Calendly."
 
-test('shows the real availability from the default Calendly Schedule', async ({ page }) => {
+test('shows the real availability from the default Calendly Schedule in edit mode', async ({ page }) => {
   await arrangeSchedules(
     schedule(false, 'UTC', [wday('monday', hours('01:00', '02:00'))]),
     schedule(true, 'America/Chicago', [
@@ -26,7 +26,7 @@ test('shows the real availability from the default Calendly Schedule', async ({ 
     ]),
   )
 
-  await openManage(page)
+  await openEdit(page)
 
   await expect(page.getByTestId('time-zone')).toHaveText('Time zone: America/Chicago')
   const days = page.getByRole('switch')
@@ -44,7 +44,7 @@ test('shows the real availability from the default Calendly Schedule', async ({ 
   await expect(page.getByLabel('End time for date 2026-12-24')).toHaveValue('12:00')
 })
 
-test('says an unsupported schedule is managed in Calendly and shows no form', async ({ page }) => {
+test('says an unsupported schedule is managed in Calendly and shows no form and no Edit', async ({ page }) => {
   await arrangeSchedules(
     schedule(true, 'America/Chicago', [
       ...officeWeek().filter((r) => !(r.type === 'wday' && r.wday === 'tuesday')),
@@ -52,17 +52,18 @@ test('says an unsupported schedule is managed in Calendly and shows no form', as
     ]),
   )
 
-  await openManage(page)
+  await page.goto('/')
 
   await expect(page.getByText(UNSUPPORTED)).toBeVisible()
   await expect(page.getByRole('switch')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Save Availability' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Edit availability' })).toHaveCount(0)
 })
 
 test('treats a date rule with no intervals as unsupported', async ({ page }) => {
   await arrangeSchedules(schedule(true, 'UTC', [...officeWeek(), dateRule('2026-12-25')]))
 
-  await openManage(page)
+  await page.goto('/')
 
   await expect(page.getByText(UNSUPPORTED)).toBeVisible()
 })
@@ -70,7 +71,7 @@ test('treats a date rule with no intervals as unsupported', async ({ page }) => 
 test('shows the load error when the Clinician has no default schedule', async ({ page }) => {
   await arrangeSchedules(schedule(false, 'UTC', officeWeek()))
 
-  await openManage(page)
+  await page.goto('/')
 
   await expect(page.getByText('Availability could not be loaded.')).toBeVisible()
   await expect(page.getByText(UNSUPPORTED)).toHaveCount(0)
@@ -79,7 +80,7 @@ test('shows the load error when the Clinician has no default schedule', async ({
 test('shows the load error when Calendly fails', async ({ page }) => {
   await arrangeSchedulesResponse(500, { title: 'Internal Server Error' })
 
-  await openManage(page)
+  await page.goto('/')
 
   await expect(page.getByText('Availability could not be loaded.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible()
@@ -88,7 +89,7 @@ test('shows the load error when Calendly fails', async ({ page }) => {
 test('shows the load error when Calendly rate-limits, and Retry loads once Calendly recovers', async ({ page }) => {
   await arrangeSchedulesResponse(429, { title: 'Too many requests' }, { 'Retry-After': '1' })
 
-  await openManage(page)
+  await page.goto('/')
   await expect(page.getByText('Availability could not be loaded.')).toBeVisible()
 
   await resetStub()

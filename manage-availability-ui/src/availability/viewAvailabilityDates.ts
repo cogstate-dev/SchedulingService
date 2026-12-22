@@ -6,10 +6,6 @@ const pad = (n: number) => String(n).padStart(2, '0')
 /** A local calendar date as "YYYY-MM-DD". */
 export const toYmd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
-export function addDays(base: Date, n: number): Date {
-  return new Date(base.getFullYear(), base.getMonth(), base.getDate() + n)
-}
-
 /** Monday-first weekday of a date, matching `Day` in types.ts. */
 export function dayOf(d: Date) {
   return DAYS[(d.getDay() + 6) % 7]
