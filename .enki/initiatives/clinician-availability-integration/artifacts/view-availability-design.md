@@ -1,6 +1,28 @@
 # View Availability design
 
-Status: **APPROVED (2026-12-20).** The prototype was reviewed and approved, the notes were approved, and the keep-separate recommendation was confirmed. Confirmed defaults: View Availability is the default landing page, the Next 14 days section stays, View sits above Manage in the sidebar, and a fully unavailable Date-Specific date stays out of scope. Prototype: `view-availability-prototype/` (see its README to run it).
+Status: **AMENDED 2026-12-22 by the Product Owner and Initiative Owner: superseded in part.** The amendment below takes precedence. The sections after it are the original approved notes, kept as history; where they conflict with the amendment, they no longer apply.
+
+## Amendment (2026-12-22): one screen, read-only by default with inline edit
+
+**Behavior.** View Availability and Manage Availability become one screen. By default it shows the saved Working Hours and Date-Specific Hours read-only. "Edit availability" turns the same controls on that screen editable in place: no separate page and no side panel. Edit mode has Save and Cancel:
+- **Cancel** discards unsaved edits, without a confirmation prompt, and returns to the read-only view.
+- **Save** uses the existing save flow and shows the existing success message ("Working hours saved.", "Date-specific hours saved.", both, or "Availability saved."). It then returns to the read-only view and shows the updated hours. A failed save shows the existing failure banner and stays in edit mode.
+
+**Kept.** The loading, load-error (with Retry) and unsupported-schedule messages. The read-only "Time zone: <zone>" line. The Date-Specific Hours replacement wording ("Replaces your … weekly hours … on this date.") in the read-only view.
+
+**Removed from the UI.** Available Meeting Times and the Next 14 days list. `GET /api/availability/meeting-times` stays in the SchedulingService, but no UI calls it. `AvailabilityClient` has only `loadAvailability` and `saveAvailability`.
+
+**Navigation.** The sidebar keeps "Home" and has one "Availability" item in place of "View Availability" and "Manage Availability". There are no cross-links between view and edit, because they are modes of the same screen.
+
+**Unchanged.** The backend, API, SchedulingService and Calendly integration.
+
+**Superseded in the original notes below.** "What it is" (separate screen, `getMeetingTimes`); answer 1's separation of View and Manage as screens (the safe read-only default now applies to view mode); answer 2's *Next 14 days* and *Available Meeting Times*; answer 4 (sidebar entries, "Edit availability" navigating to Manage, the "View availability" link); answer 5's meeting-times states; answer 6's keep-separate recommendation; and the "Confirmed (2026-12-20)" items for the 14-day section, the sidebar order and keep-separate. The prototype in `view-availability-prototype/` is historical and is not updated.
+
+---
+
+## Original notes (approved 2026-12-20)
+
+Status at the time: **APPROVED (2026-12-20).** The prototype was reviewed and approved, the notes were approved, and the keep-separate recommendation was confirmed. Confirmed defaults: View Availability is the default landing page, the Next 14 days section stays, View sits above Manage in the sidebar, and a fully unavailable Date-Specific date stays out of scope. Prototype: `view-availability-prototype/` (see its README to run it).
 
 ## What it is
 
