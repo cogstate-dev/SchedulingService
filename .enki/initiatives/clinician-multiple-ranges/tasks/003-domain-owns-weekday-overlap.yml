@@ -1,0 +1,94 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "003"
+title: "Give WeeklyHoursDay sole ownership of range ordering and overlap detection"
+type: implementation
+mode: autonomous
+dependencies: ["002"]
+status: done
+
+goal: >-
+  Close architectural review finding AR-001 without changing behavior. Under
+  `SchedulingService/`, the ordering and overlap policy for weekday ranges is
+  defined once, in `WeeklyHoursDay`, and every caller uses it.
+  `CalendlyScheduleTranslator` still turns an overlap into the unsupported-schedule
+  409. `SaveAvailabilityRequest` still turns it into the same per-range 422 field
+  error with the same message. `ScheduleRuleBuilder` emits intervals in the order
+  the Domain guarantees. The API contract, problem responses, PATCH body and UI
+  are unchanged.
+instructions: |
+  Settled at planning (Initiative Owner, 2026-12-23); do not re-decide.
+
+  1. **Refactor only.** Initiative acceptance 1, 2 and 4 must keep holding:
+     no change to the `GET`/`PUT /api/availability` contract, status codes,
+     problem field names or messages, the unsupported-schedule rule, or the
+     PATCH body. Nothing outside `SchedulingService/` changes.
+  2. **Domain (`WeeklyHoursDay`).** Add one public static query,
+     `FindOverlaps(IReadOnlyList<HoursRange> ranges)`. It returns each
+     conflict as a small record of two positions in the *input* list: the
+     later range and the earlier range it overlaps.
+     - Order the ranges by start, then end. LINQ `OrderBy` is stable, so equal
+       ranges keep their input order.
+     - Track the range with the latest end seen so far. Report each later
+       range that overlaps it, and replace it only when a range ends strictly
+       later. This is exactly the algorithm in
+       `SaveAvailabilityRequest.ParseRanges` today.
+     - Use the existing `Overlap` predicate (touching ranges allowed) as the
+       one definition. Make it private if no caller outside the class remains.
+     - Define the start-then-end ordering once and use it in both
+       `FindOverlaps` and the constructor.
+     - The constructor calls `FindOverlaps` and raises
+       `InvalidAvailabilityException` for the first conflict, using the
+       current message format
+       (`"{day} has overlapping time ranges HH:mm-HH:mm and HH:mm-HH:mm."`).
+  3. **Infrastructure.**
+     - `CalendlyScheduleTranslator`: `Ranges()` no longer sorts. `CreateDay`
+       replaces its adjacent-pair scan with `WeeklyHoursDay.FindOverlaps`. On
+       any conflict it throws the same
+       `UnsupportedScheduleException("{day} has overlapping intervals.")`.
+       The translator remains the single place that decides support.
+     - `ScheduleRuleBuilder.Intervals`: drop `OrderBy`. Weekday ranges arrive
+       in Domain order, and a date entry has one range.
+  4. **Api (`SaveAvailabilityRequest.ParseRanges`).** Replace the sort and the
+     overlap loop with `WeeklyHoursDay.FindOverlaps` over the successfully
+     parsed ranges. Map the returned positions back to request indices.
+     Report each conflict on `{dayField}.ranges[{later index}].start` with
+     the identical message:
+     `"This range overlaps range {earlier index + 1} (HH:mm-HH:mm) on the same day."`.
+     Parse errors and the empty-ranges error are untouched.
+  5. **Tests.** Add Domain unit tests for `FindOverlaps`:
+     - none for touching ranges;
+     - a long range overlapping two later ranges reports both against it;
+     - unsorted input reports input positions.
+     Existing tests must pass without changes to their assertions. That is
+     the evidence that behavior did not change.
+  6. No README or `.enki/docs/domain.md` change: behavior is unchanged.
+  7. No save against a real Calendly account (decision 0003). Do not commit.
+     Run end-to-end tests with `E2E_BROWSER_CHANNEL=msedge`.
+  8. Record outputs.
+skills: []
+acceptance:
+  - "Project code under `SchedulingService/` contains one overlap scan for weekday ranges, `WeeklyHoursDay.FindOverlaps` in the Domain, and the constructor's invariant check uses it together with the one overlap predicate."
+  - "`CalendlyScheduleTranslator` and `SaveAvailabilityRequest` contain no sort or overlap comparison of weekday ranges; `ScheduleRuleBuilder` emits intervals without re-sorting `WeeklyHoursDay.Ranges`."
+  - "Overlapping weekday intervals from Calendly still give the unsupported-schedule response with no PATCH; an overlapping PUT still gives 422 on the same `weeklyHours[i].ranges[j].start` field with the same message; the PATCH body for valid ranges is unchanged."
+  - "New Domain unit tests for `FindOverlaps` cover touching ranges, a long range overlapping several later ranges, and unsorted input."
+  - "No existing test assertion is changed and nothing outside `SchedulingService/` changes; `dotnet test` for the solution and `npm run test:e2e` in `manage-availability-ui/` pass; no save is made against a real Calendly account."
+
+references:
+  - path: .enki/initiatives/clinician-multiple-ranges/artifacts/architectural-review-01.yml
+    summary: Finding AR-001 with evidence, resolution and validation lines this Task closes.
+  - path: .enki/initiatives/clinician-multiple-ranges/tasks/001-several-time-ranges-per-weekday.yml
+    summary: Outputs describe the current WeeklyHoursDay, translator, rule builder and per-range 422 behavior that must be preserved.
+  - path: SchedulingService/SchedulingService/Endpoints/SaveAvailabilityRequest.cs
+    summary: The latest-end-so-far overlap scan whose semantics FindOverlaps adopts.
+outputs:
+  - path: SchedulingService/SchedulingService.Domain/Entities/WeeklyHoursDay.cs
+    summary: "`WeeklyHoursDay.FindOverlaps(ranges)` returns `RangeConflict(Later, Earlier)` input positions (latest-end-so-far scan, start-then-end order defined once in a private `InOrder`); the constructor uses it; `Overlap` is private."
+  - path: SchedulingService/SchedulingService.Infrastructure/Calendly/CalendlyScheduleTranslator.cs
+    summary: "`Ranges()` no longer sorts; `CreateDay` turns any `FindOverlaps` conflict into the unsupported-schedule exception."
+  - path: SchedulingService/SchedulingService.Infrastructure/Calendly/ScheduleRuleBuilder.cs
+    summary: "`Intervals` emits ranges in Domain order without re-sorting."
+  - path: SchedulingService/SchedulingService/Endpoints/SaveAvailabilityRequest.cs
+    summary: "`ParseRanges` maps `FindOverlaps` positions back to request indices for the per-range 422 errors, with the same field and message."
+  - path: SchedulingService/Domain.UnitTests/AvailabilityTests.cs
+    summary: "`FindOverlaps` tests: touching ranges, a long range overlapping two later ranges, unsorted input. dotnet test: 157 passed; npm run test:e2e (msedge): 27 passed."

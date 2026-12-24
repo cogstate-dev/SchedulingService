@@ -1,0 +1,81 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "004"
+title: "Give the UI one Time Range module"
+type: implementation
+mode: autonomous
+dependencies: ["002"]
+status: done
+
+goal: >-
+  Close architectural review finding AR-002 without changing behavior. A new
+  `manage-availability-ui/src/availability/timeRange.ts`, which imports only
+  `types.ts`, owns one Time Range: its validity checks and their three messages,
+  the 15-minute step, the 09:00-17:00 default, ordering and formatting.
+  `weeklyHoursRules.ts` keeps only per-day rules and `dateSpecificHoursRules.ts`
+  keeps only per-date rules; neither imports the other. `viewAvailabilityDates.ts`
+  keeps only date helpers. Screen text, accessible names, validation messages
+  and saved payloads are unchanged.
+instructions: |
+  Settled at planning (Initiative Owner, 2026-12-23); do not re-decide.
+
+  1. **Refactor only.** Initiative acceptance 1, 2 and 4 must keep holding:
+     no change to rendered text, accessible names, error messages or their
+     precedence, defaults, or what the client sends. Nothing outside
+     `manage-availability-ui/src/` changes.
+  2. **New `timeRange.ts`** (imports only from `./types`). Move here:
+     - `TIME_STEP_MINUTES`, `DEFAULT_RANGE`, `isOnTimeStep` and
+       `isEndAfterStart` from `weeklyHoursRules.ts`;
+     - `sortRanges`, `formatTime`, `formatRange` and `formatRanges` from
+       `viewAvailabilityDates.ts`.
+
+     Export `validateTimeRange(range: TimeRange): string | undefined`, the
+     current `validateRange`, with the same three checks, order and messages.
+  3. **`weeklyHoursRules.ts`** keeps the per-day rules only: `DAY_LABELS`,
+     `WeeklyHoursErrors`, `rangesOverlap`, `validateWeeklyHours` (using
+     `validateTimeRange` and `formatRange` from `timeRange.ts`) and
+     `nextRange`, with its private minute helpers.
+  4. **`dateSpecificHoursRules.ts`** keeps the per-date rules only. The
+     `times` error comes from `validateTimeRange({ start, end })`. Remove
+     `DEFAULT_START` and `DEFAULT_END`; `AvailabilityEditor.tsx` builds a new
+     entry from `DEFAULT_RANGE`. It no longer imports `weeklyHoursRules.ts`.
+  5. **`viewAvailabilityDates.ts`** keeps only the date helpers (`toYmd`,
+     `dayOf`, `parseYmd`, `formatDay`, `EffectiveDay`, `effectiveDay`) and
+     imports `sortRanges` from `timeRange.ts`.
+  6. **Importers.** Point `AvailabilityEditor.tsx`, `AvailabilityReadOnly.tsx`,
+     `WeeklyHours.tsx`, `DateSpecificHours.tsx` and any tests at the new
+     module. Do not re-export moved symbols from their old modules.
+  7. **Tests.** Add `timeRange.test.ts`. It covers each of the three
+     `validateTimeRange` messages and their precedence, the 15-minute step
+     boundary (for example 09:15 valid, 09:10 invalid), and `DEFAULT_RANGE`
+     being 09:00-17:00. Existing unit, component and Playwright tests may
+     change only their import paths.
+  8. No README or `.enki/docs/domain.md` change: behavior is unchanged.
+  9. No save against a real Calendly account (decision 0003). Do not commit.
+     Run end-to-end tests with `E2E_BROWSER_CHANNEL=msedge`.
+  10. Record outputs.
+skills: []
+acceptance:
+  - "The UI defines the missing-time, 15-minute-step and end-after-start checks and their messages once, in `timeRange.ts`, and the 09:00-17:00 default range once, as `DEFAULT_RANGE`."
+  - "`timeRange.ts` imports only from `types.ts`; `weeklyHoursRules.ts` and `dateSpecificHoursRules.ts` import Time Range validity from it and do not import each other."
+  - "`viewAvailabilityDates.ts` holds date helpers only; Time Range ordering and formatting live in `timeRange.ts`."
+  - "View and edit mode show the same text, accessible names and validation messages as before, and saves send the same payloads."
+  - "`timeRange.test.ts` covers the three validity messages, their precedence and the default range; existing tests change only their import paths."
+  - "Nothing under `SchedulingService/` changes; `npm test`, `npm run lint`, `npm run build` and `npm run test:e2e` in `manage-availability-ui/` pass; no save is made against a real Calendly account."
+
+references:
+  - path: .enki/initiatives/clinician-multiple-ranges/artifacts/architectural-review-01.yml
+    summary: Finding AR-002 with evidence, resolution and validation lines this Task closes.
+  - path: .enki/initiatives/clinician-multiple-ranges/tasks/002-add-and-remove-time-ranges.yml
+    summary: Outputs locate nextRange, the editor reducer and the tests that must keep passing.
+  - path: .enki/docs/domain.md
+    summary: Defines the Time Range term the new module is named after.
+outputs:
+  - path: manage-availability-ui/src/availability/timeRange.ts
+    summary: "The one Time Range module (imports only types.ts): TIME_STEP_MINUTES, DEFAULT_RANGE, isOnTimeStep, isEndAfterStart, validateTimeRange, sortRanges, formatTime, formatRange, formatRanges."
+  - path: manage-availability-ui/src/availability/timeRange.test.ts
+    summary: "Covers the three validateTimeRange messages and their precedence, the 15-minute step boundary and DEFAULT_RANGE."
+  - path: manage-availability-ui/src/availability/weeklyHoursRules.ts
+    summary: "Per-day rules only; uses validateTimeRange and formatRange from timeRange.ts."
+  - path: manage-availability-ui/src/availability/dateSpecificHoursRules.ts
+    summary: "Per-date rules only; the times error comes from validateTimeRange; DEFAULT_START/DEFAULT_END removed; no longer imports weeklyHoursRules."

@@ -1,0 +1,64 @@
+# yaml-language-server: $schema: ../../schemas/initiative.schema.yml
+
+slug: "clinician-availability-ui"
+title: "Clinician Availability UI Calendly"
+status: completed
+
+brief:
+  problem: >-
+    Clinicians have no way to set or view their working hours inside the
+    Setup Application. To change their availability they must log in to
+    Calendly separately, which splits their workflow across two tools. The
+    Setup Application has no screen where a clinician can see their weekly
+    hours, their date-specific hours, or the meeting times that result from
+    them.
+  goal: >-
+    A new CTOP Setup Application, built from scratch, gives clinicians a
+    Manage Availability screen, modelled on Calendly's availability
+    experience, where they can view and edit their weekly hours and
+    date-specific hours, save their changes, and see the meeting times that
+    result.
+  acceptance:
+    - >-
+      Weekly Hours shows all seven days; each day can be enabled or disabled,
+      and an enabled day has editable start and end times.
+    - >-
+      Date-Specific Hours lets a clinician add, change and remove hours for a
+      particular date, overriding the weekly hours for that date.
+    - >-
+      Invalid input (end time not after start time, missing or duplicate
+      date) is flagged and blocks Save.
+    - >-
+      Save Availability sends the full availability through a single
+      data-access layer and shows success or failure to the clinician.
+    - >-
+      Available Meeting Times shows the slots returned by the data-access
+      layer, with loading, empty and error states.
+    - >-
+      The CTOP Setup Application has its own navigation, and the Manage
+      Availability screen is reachable from it.
+    - >-
+      Until the backend exists, the screen runs against mock data that can
+      be replaced with the SchedulingService API without changing the UI
+      components.
+  constraints:
+    - >-
+      UI only. The CTOP Setup Application is a new application, built from
+      scratch in `manage-availability-ui/` (React + TypeScript + Vite); there
+      is no existing host application to integrate with, and no earlier
+      prototype is reused.
+    - >-
+      Out of scope: a Calendly-style dropdown of 15-minute time slots. Times
+      are entered with native time inputs and validated in 15-minute steps;
+      the dropdown is a follow-up for a later Initiative.
+    - >-
+      No SchedulingService backend work and no Calendly API calls in this
+      Initiative; data access goes through a client interface backed by mocks.
+    - >-
+      API contract, source of truth, clinician-to-Calendly mapping, and
+      time-zone handling stay open for the later integration phase; the UI
+      must not hard-code assumptions about them beyond the client interface.
+
+references: []
+
+artifacts: []

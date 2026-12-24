@@ -1,0 +1,81 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "002"
+title: "Add and remove time ranges in edit mode"
+type: implementation
+mode: autonomous
+dependencies: ["001"]
+status: done
+
+goal: >-
+  In edit mode on the availability screen, each available weekday has a
+  control to add a time range, and each range has a control to remove it,
+  except when it is the day's only range (the day is then turned off with its
+  toggle). Added and removed ranges save to Calendly through the contract from
+  Task 001, with "Working hours saved.", and a reload shows the result.
+  No change to the SchedulingService or the API contract.
+instructions: |
+  Settled at planning (Initiative Owner, 2026-12-23); do not re-decide.
+
+  1. Build on Task 001's outputs (contract with `ranges`, editor state,
+     per-range validation and accessible names). No change under
+     `SchedulingService/`.
+  2. **Add.** Each enabled weekday has an "Add time range" control (an
+     icon button with that accessible name, per day, for example "Add time
+     range to Monday"). A new range starts one hour after the day's latest
+     range ends and lasts one hour (last ends 17:00 → 18:00–19:00). If that
+     would end after 23:45, add the range with empty times so validation
+     flags it. A new range that overlaps another is flagged by Task 001's
+     validation and blocks Save.
+  3. **Remove.** Each range has a remove control (accessible name such as
+     "Remove Monday range 2"). It is not shown when the day has only one
+     range. Removing a range clears its errors and re-validates the day.
+  4. Disabled days show no add or remove controls. Turning a day off and on
+     keeps today's behavior (one range 09:00–17:00 when turned on). Cancel
+     discards added and removed ranges like any other edit.
+  5. Ranges keep their on-screen order while editing; they are sorted by
+     start time when saved (Task 001), so view mode shows them in start
+     order.
+  6. **Tests.** Component tests: add gives the default range; add near the
+     end of the day gives empty times flagged; remove works and is absent
+     for the last range; no controls on disabled days; an added overlapping
+     range blocks Save; Cancel discards adds and removes. Playwright against
+     the real SchedulingService with stubbed Calendly: add a second range to
+     a weekday and save ("Working hours saved."; the PATCH carries both
+     intervals; reload shows both); remove one of two ranges and save (PATCH
+     carries one interval; reload shows one); the last range has no remove
+     control.
+  7. **Docs.** `manage-availability-ui/README.md`: adding and removing time
+     ranges in edit mode.
+  8. No save against a real Calendly account (decision 0003). Do not commit.
+     Run end-to-end tests with `E2E_BROWSER_CHANNEL=msedge`.
+  9. Record outputs.
+skills: []
+acceptance:
+  - "Each enabled weekday in edit mode has an \"Add time range\" control that adds a range starting one hour after the day's latest range ends and lasting one hour, or with empty, flagged times when that would end after 23:45."
+  - "Each range has a remove control except when it is the day's only range; disabled days show neither control."
+  - "Adding or removing a range and saving shows \"Working hours saved.\", sends a PATCH whose weekday intervals match the edited ranges, returns to view mode in start-time order, and a reload shows the same."
+  - "An added range that overlaps another is flagged and blocks Save; Cancel discards added and removed ranges with no save request."
+  - "Component and Playwright tests listed in the instructions exist and pass; `manage-availability-ui/README.md` describes adding and removing time ranges."
+  - "Nothing under `SchedulingService/` changes; `npm test`, `npm run lint`, `npm run build` and `npm run test:e2e` in `manage-availability-ui/` pass, and `dotnet test` for the solution still passes; no save is made against a real Calendly account."
+
+references:
+  - path: .enki/initiatives/clinician-multiple-ranges/initiative.yml
+    summary: Brief and acceptance, including "the last remaining range cannot be removed".
+  - path: .enki/initiatives/clinician-multiple-ranges/tasks/001-several-time-ranges-per-weekday.yml
+    summary: Outputs locate the ranges contract, editor state, per-range validation, accessible names and Playwright specs to extend.
+outputs:
+  - path: manage-availability-ui/src/availability/weeklyHoursRules.ts
+    summary: "`nextRange(ranges)`: the range an Add gives a day (one hour long, one hour after the latest end; empty times when it would end after 23:45)."
+  - path: manage-availability-ui/src/availability/AvailabilityEditor.tsx
+    summary: "Reducer actions `add-range` and `remove-range` (a day's only range is never removed); errors re-derive from the draft, so removing re-validates the day."
+  - path: manage-availability-ui/src/availability/WeeklyHours.tsx
+    summary: "Icon buttons \"Add time range to Monday\" per enabled day and \"Remove Monday range 2\" per range when the day has several; none on disabled days."
+  - path: manage-availability-ui/src/availability/ManageAvailability.css
+    summary: "`.icon-button` styling."
+  - path: manage-availability-ui/src/availability/AvailabilityEditor.test.tsx
+    summary: "Component tests for add (default and near end of day), remove, no control on last range or disabled days, overlap blocking Save, save, and Cancel; `nextRange` unit tests in weeklyHoursRules.test.ts."
+  - path: manage-availability-ui/e2e/saveAvailability.spec.ts
+    summary: "Playwright: add a second range and save (PATCH both intervals, reload), remove one of two and save (PATCH one interval, reload), no remove on last range."
+  - path: manage-availability-ui/README.md
+    summary: "Adding and removing time ranges in edit mode."

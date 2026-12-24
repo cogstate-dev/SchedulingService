@@ -86,6 +86,8 @@ BenchmarkDotNet.Artifacts/
 project.lock.json
 project.fragment.lock.json
 artifacts/
+!/.enki/initiatives/**/artifacts/
+.vite/
 .artifacts/
 
 # ASP.NET Scaffolding
@@ -424,3 +426,6 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Claude Code local config and skills: never commit
+.claude/

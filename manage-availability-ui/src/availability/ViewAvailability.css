@@ -1,0 +1,3 @@
+.read-only-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 24px; padding: 12px 0; border-top: 1px solid #eef1f5; }
+.read-only-row:first-child { border-top: 0; }
+.read-only-row .day-name { width: 160px; }

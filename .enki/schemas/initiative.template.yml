@@ -1,0 +1,21 @@
+# yaml-language-server: $schema: ../../schemas/initiative.schema.yml
+
+slug: "Clinician Availability UI"
+title: "Clinician Availability UI Calendly"
+status: active
+
+brief:
+  problem: >-
+    TBD
+  goal: >-
+    TBD
+  acceptance:
+    - TBD
+  constraints:
+    - TBD
+
+references:
+  - path: ""
+    summary: TBD
+
+artifacts: []

@@ -1,0 +1,104 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "001"
+title: "Add the Manage Availability screen with Weekly Hours and Save Availability"
+type: implementation
+mode: interactive
+dependencies: []
+status: done
+
+goal: >-
+  A Manage Availability screen exists in the CTOP Setup Application, reachable
+  from its navigation, built from scratch in the app's own stack and design
+  system. It shows Weekly Hours for all seven days (Monday to Sunday), each
+  with an enable/disable toggle and, when enabled, editable start and end
+  times. Save Availability sends the full weekly hours through a single
+  availability client interface, backed by a mock implementation, and shows
+  success or failure. This Task also establishes the conventions that Tasks
+  002 (Date-Specific Hours) and 003 (Available Meeting Times) build on: screen
+  layout, form-state pattern, client interface and mock.
+instructions: |
+  1. **Identify the host app with the user first.** Before writing code, ask
+     the user for the CTOP Setup Application repository (local path or URL).
+     Then inspect it and confirm with the user: framework and version, design
+     system / component library, routing and navigation, state and form
+     patterns, HTTP/data-access conventions, test tooling, and how to run the
+     app locally. Do not guess or scaffold a new app.
+  2. **Build from scratch.** Do not reuse, copy or adapt any earlier Manage
+     Availability prototype. Follow the host app's existing patterns and
+     components; model the look on Calendly's availability page within that
+     design system. Show the user the screen's layout early and adjust it
+     based on their feedback before finishing.
+  3. **Client interface.** Define one availability client interface used by
+     the screen, with methods to load availability, save availability, and get
+     meeting times (the meeting-times method may return mock data only; Task
+     003 renders it). Keep payload shapes minimal and UI-oriented: day,
+     enabled, start, end for weekly hours, leaving room for date-specific
+     hours (Task 002). Provide a mock implementation wired in by the app's
+     usual dependency/config mechanism, so a real SchedulingService client can
+     replace it later without changing UI components. The mock must be able to
+     simulate a save failure.
+  4. **Out of scope.** No SchedulingService backend, no Calendly calls, no
+     decisions on API contract, which system holds the master copy,
+     clinician-to-Calendly mapping, or time zones. Mark those open points in
+     code with a short TODO at the client boundary only.
+  5. **Domain terms.** Use the enki-with-domain skill to record the terms
+     CTOP Setup Application, Clinician, Manage Availability, Weekly Hours,
+     Date-Specific Hours, Save Availability and Available Meeting Times in
+     `.enki/docs/domain.md`, and use them consistently in UI text and code.
+  6. **Record outputs** so Tasks 002 and 003 can find the work without
+     searching: the host repository location, stack summary, how to run the
+     app and its tests, and the files for the screen, client interface and
+     mock.
+  7. **Delivery notes (agreed with the user).** The CTOP Setup Application
+     repository was not available locally, so this Task delivers the UI only,
+     as a standalone React + TypeScript + Vite app in `manage-availability-ui/`,
+     backed by an in-memory mock (no SchedulingService or Calendly calls).
+     This replaces instruction 1 and the host-app wording elsewhere in this
+     Task; integration into the CTOP Setup Application, its real navigation
+     and its design system are pending a later Task. The sidebar in the app is
+     a stand-in shell only. The time zone is shown read-only from the client;
+     the open time-zone decisions in instruction 4 remain open. A Calendly-style
+     dropdown of 15-minute slots is not built yet and is a follow-up; this Task
+     validates a 15-minute step instead (`step=900`; off-grid times such as
+     14:03 are flagged and block Save Availability).
+skills:
+  - enki-with-domain
+acceptance:
+  - The standalone-app deviation (CTOP Setup Application repository unavailable; UI only, in-memory mock; integration pending) was agreed with the user and is recorded in this Task, and the stack is recorded in its outputs.
+  - The Manage Availability screen opens from the navigation of the locally running standalone app (real CTOP Setup Application navigation pending integration).
+  - Weekly Hours lists Monday to Sunday; each day can be enabled or disabled, and an enabled day shows editable start and end times, while a disabled day shows as unavailable.
+  - A day whose end time is not after its start time is flagged, and Save Availability is blocked while any such error exists.
+  - Save Availability sends the full weekly hours through the availability client interface and shows a success message, or a failure message when the mock fails.
+  - On opening the screen, weekly hours are loaded through the client interface from the mock, and saved values load back after reopening the screen within the session.
+  - UI components depend only on the client interface; the mock can be replaced without changing them.
+  - The UI was built from scratch in a standalone React app (host stack and design system pending integration), with no code copied from an earlier prototype.
+  - Automated tests (Vitest + Testing Library) cover enabling/disabling days, time editing, range validation blocking Save, and Save success and failure; they pass.
+  - The listed domain terms are recorded in `.enki/docs/domain.md`.
+  - The schedule time zone supplied by the availability client is shown read-only on the screen.
+  - Times are validated in 15-minute steps (`step=900`): an off-grid time such as 14:03 is flagged and Save Availability is blocked. The dropdown of 15-minute slots is not built (follow-up).
+  - The dependency install resolves without an ERESOLVE conflict (vitest 5 with @testing-library/jest-dom 8).
+
+references:
+  - path: .enki/initiatives/clinician-availability-ui/initiative.yml
+    summary: Initiative brief, acceptance criteria and UI-only constraints.
+outputs:
+  - path: manage-availability-ui/README.md
+    summary: >-
+      Host/stack summary and how to run. The CTOP Setup Application repository was not available locally, so by the
+      user's decision this is a standalone React 19 + TypeScript + Vite app (plain CSS, no component library; tests
+      with Vitest + Testing Library; oxlint). Run `npm run dev` / `npm test` from a path with an uppercase drive letter on Windows.
+  - path: manage-availability-ui/src/availability/ManageAvailability.tsx
+    summary: Manage Availability screen (load, reducer form state, validation gate, Save Availability, success/failure).
+  - path: manage-availability-ui/src/availability/WeeklyHours.tsx
+    summary: Weekly Hours list, Monday to Sunday, toggle plus start/end times; layout convention for Tasks 002 and 003 to extend.
+  - path: manage-availability-ui/src/availability/availabilityClient.ts
+    summary: The single availability client interface (load, save, get meeting times) with TODOs for open integration points.
+  - path: manage-availability-ui/src/availability/mockAvailabilityClient.ts
+    summary: In-memory mock client with latency and simulated save failure; wired in manage-availability-ui/src/main.tsx (`?mockSaveFail=1`).
+  - path: manage-availability-ui/src/availability/types.ts
+    summary: Payload shapes, including dateSpecificHours for Task 002 and MeetingTime for Task 003.
+  - path: manage-availability-ui/src/availability/ManageAvailability.test.tsx
+    summary: Tests for enable/disable, time editing, range validation blocking Save, save success/failure, load retry, reload within session.
+  - path: .enki/docs/domain.md
+    summary: Domain terms for this Initiative.

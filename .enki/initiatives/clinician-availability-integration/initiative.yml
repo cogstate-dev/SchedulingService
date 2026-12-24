@@ -1,0 +1,111 @@
+# yaml-language-server: $schema: ../../schemas/initiative.schema.yml
+
+slug: "clinician-availability-integration"
+title: "Clinician Availability: View Availability and Calendly integration"
+status: completed
+
+brief:
+  problem: >-
+    The CTOP Setup Application has a Manage Availability screen, but it runs
+    only against an in-memory mock: a clinician's hours are not saved anywhere
+    and are not connected to Calendly. There is also no read-only screen for a
+    clinician to simply view their availability, and it is not yet known
+    whether Calendly allows availability to be written through its API at all.
+  goal: >-
+    Clinicians view and manage their real availability in the CTOP Setup
+    Application, through the SchedulingService, with Calendly remaining the
+    booking engine. This Initiative delivers a working proof of concept (POC)
+    for one Configured Clinician: the application has one availability
+    screen, read-only by default with inline edit, working against real data.
+    Real Clinician identity follows in a separate Initiative.
+  acceptance:
+    - >-
+      A single availability screen in the CTOP Setup Application shows a
+      clinician's saved Working Hours and Date-Specific Hours read-only by
+      default. An "Edit availability" button turns the same controls on that
+      screen editable in place, with Save and Cancel. Cancel discards unsaved
+      edits and returns to the read-only view. Save uses the existing save
+      flow, shows the existing success message, returns to the read-only view
+      and shows the updated hours. The existing load-error and
+      unsupported-schedule messages are kept. There are no separate View and
+      Manage pages and no sidebar navigation between them. The screen does not
+      show Available Meeting Times or a Next 14 days list.
+    - >-
+      It is established, from the current Calendly API documentation, whether
+      availability (weekly hours and date-specific hours) can be written
+      through Calendly, and the resulting design is agreed with the Initiative
+      Owner, including the fallback if it cannot (for example view-only plus a
+      link to Calendly).
+    - >-
+      The SchedulingService (this repository, .NET 10) and a real client
+      replace the mock. The API contract, the system that holds the master
+      copy of availability and time-zone handling are decided and documented.
+      How a Clinician is authenticated, the clinician-to-Calendly mapping and
+      the Calendly credentials are documented with options, the POC stand-in
+      (Configured Clinician) and what reopens each decision.
+    - >-
+      When a Clinician (in the POC, the Configured Clinician stands in for a
+      logged-in Clinician) sets Working Hours for a weekday with a start and
+      end time and saves, the hours are saved to Calendly and shown in the
+      CTOP Setup Application, with the success message "Working hours saved."
+    - >-
+      When a Clinician sets Date-Specific Hours for a date and saves, those
+      hours apply to that date only and override the Weekly Hours for that
+      date, with the success message "Date-specific hours saved."
+    - >-
+      The availability screen, in both view and edit modes, is tested end to
+      end against the SchedulingService, with Calendly reached through a
+      test account or a recorded or stubbed Calendly boundary, as decided in
+      the design.
+  constraints:
+    - >-
+      Calendly remains the booking engine; the design must work within what the
+      Calendly API supports.
+    - >-
+      The Manage Availability screen already exists in `manage-availability-ui/`
+      (previous Initiative, clinician-availability-ui); UI changes beyond
+      merging it with View Availability into one screen with inline edit
+      (Product Owner, 2026-12-22), removing Available Meeting Times and the
+      Next 14 days list from the UI, and replacing the mock client are out of
+      scope.
+    - >-
+      `GET /api/availability/meeting-times` stays in the SchedulingService,
+      but no UI uses it. The merge and descope need no backend, API or
+      Calendly integration change.
+    - >-
+      Nothing the CTOP Setup Application cannot represent in a Calendly
+      Schedule is overwritten; such schedules are shown as unsupported, with a
+      pointer to Calendly.
+    - >-
+      Out of scope: a Calendly-style dropdown of 15-minute time slots; it stays
+      a separate follow-up.
+    - >-
+      Hours are shown in the time zone of the clinician's Calendly schedule,
+      unless the integration decisions change this.
+    - >-
+      No Save is made against a real Calendly account until the admin-token
+      probe result is recorded in `clinician-identity-design.md` (decision
+      0003).
+    - >-
+      Out of scope, for a follow-up Initiative "Clinician identity and
+      own-data enforcement": Clinician sign-in, enforcing that a Clinician
+      sees and changes only their own availability, clinician-to-Calendly
+      mapping, the admin-token probe and the Calendly credentials decision,
+      per-Clinician Event Type, and real-account Save verification. What
+      reopens each is listed in decision 0003.
+
+references:
+  - path: .enki/initiatives/clinician-availability-ui/initiative.yml
+    summary: Completed previous Initiative that delivered the Manage Availability screen against a mock client.
+  - path: manage-availability-ui/README.md
+    summary: Structure and follow-ups of the existing CTOP Setup Application (client interface, mock, screens).
+
+artifacts:
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/integration-design.md
+    summary: Calendly availability capability findings and integration design decisions (approved by the Owner).
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/view-availability-design.md
+    summary: Design notes for View Availability, amended 2026-12-22 (superseded in part) - View and Manage become one screen, read-only by default with inline edit; Available Meeting Times and the Next 14 days list are removed from the UI. The original keep-separate notes remain as history.
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/clinician-identity-design.md
+    summary: Approved by the Owner (2026-12-20). POC stand-in (Configured Clinician and Event Type), options for the deferred identity, mapping, credentials and event type decisions, local-only real-account tests, and the pending admin-token probe.
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/view-availability-prototype/README.md
+    summary: Clickable View Availability prototype in the app's stack against the mock client; README says how to run it.

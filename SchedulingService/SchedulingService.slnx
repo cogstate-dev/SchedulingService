@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/Tests/">
+    <Project Path="Api.UnitTests/Api.UnitTests.csproj" />
+    <Project Path="Application.UnitTests/Application.UnitTests.csproj" />
+    <Project Path="Domain.UnitTests/Domain.UnitTests.csproj" />
+    <Project Path="Infrastructure.IntegrationTests/Infrastructure.IntegrationTests.csproj" />
+    <Project Path="Infrastructure.UnitTests/Infrastructure.UnitTests.csproj" />
+  </Folder>
+  <Project Path="SchedulingService/SchedulingService.Api.csproj" />
+  <Project Path="TestSupport/TestSupport.csproj" />
+  <Project Path="SchedulingService.Application/SchedulingService.Application.csproj" />
+  <Project Path="SchedulingService.Domain/SchedulingService.Domain.csproj" />
+  <Project Path="SchedulingService.Infrastructure/SchedulingService.Infrastructure.csproj" />
+</Solution>

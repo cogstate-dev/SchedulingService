@@ -1,0 +1,75 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "006"
+title: "Add the View Availability screen to the CTOP Setup Application"
+type: implementation
+mode: autonomous
+dependencies: ["002", "005"]
+status: done
+
+goal: >-
+  The read-only View Availability screen from the approved design is part of
+  the CTOP Setup Application and works on real data through the
+  SchedulingService: a sidebar entry directly above Manage Availability and
+  the default landing page; Weekly Hours, Date-Specific Hours (each stating
+  which weekly hours it replaces), Next 14 days with date-specific days
+  highlighted, and Available Meeting Times; an "Edit availability" button to
+  Manage Availability and a "View availability" link on Manage Availability;
+  the unsupported-schedule message; and loading, empty and error states as
+  designed.
+instructions: |
+  1. **Implement the approved design, not a new one.** Follow
+     `view-availability-design.md`; port the prototype
+     (`view-availability-prototype/src/ViewAvailability.tsx`, `.css`,
+     `dates.ts`) into `manage-availability-ui/src/availability/` as production
+     code with the app's conventions. Read data only through
+     `AvailabilityClient`; reuse `MeetingTimes`; slots are never computed in
+     the UI. Do not change the client interface.
+  2. **Navigation.** In `src/App.tsx`, add "View Availability" above "Manage
+     Availability" and make it the default page; "Edit availability" goes to
+     Manage; add a "View availability" link on Manage Availability (allowed by
+     the Initiative constraint). No other change to Manage.
+  3. **Unsupported schedule.** Show the same unsupported message as Manage
+     (Task 003's typed error), pointing to Calendly; meeting times still show.
+  4. **Tests.** Component tests with the mock for the sections, override
+     wording, 14-day derivation and states; Playwright scenarios against the
+     real SchedulingService with stubbed Calendly: availability and meeting
+     times shown, nothing set (empty), load error with Retry, meeting-times
+     error isolated, unsupported schedule, navigation View ↔ Manage.
+  5. Update the app README (screen table, navigation). Leave the prototype
+     Artifact as is. Record outputs.
+skills: []
+acceptance:
+  - "View Availability is the default page, sits directly above Manage Availability in the sidebar, and shows Weekly Hours, Date-Specific Hours with replacement wording, Next 14 days with date-specific days highlighted, and Available Meeting Times, read-only, as in the approved design."
+  - "\"Edit availability\" on View goes to Manage Availability and a \"View availability\" link on Manage goes to View; Manage Availability is otherwise unchanged."
+  - "Loading, empty, load-error (with Retry), meeting-times-error and unsupported-schedule states match the design notes and Task 003's message."
+  - "Data comes only through `AvailabilityClient` (no interface change, no UI slot computation)."
+  - "Component tests and Playwright scenarios against the real SchedulingService with stubbed Calendly pass for: loaded, empty, load error, meeting-times error, unsupported schedule, and View ↔ Manage navigation."
+  - "`npm test`, `npm run lint`, `npm run build` pass and the app README describes the screen."
+
+references:
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/view-availability-design.md
+    summary: Approved content, navigation, states and keep-separate decision.
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/view-availability-prototype/README.md
+    summary: Prototype files to port and how to run it for comparison.
+  - path: .enki/initiatives/clinician-availability-integration/tasks/003-load-real-availability.yml
+    summary: Outputs locate the unsupported-schedule error, HTTP client and Playwright harness.
+  - path: .enki/initiatives/clinician-availability-integration/tasks/005-real-meeting-times.yml
+    summary: Outputs locate the meeting-times endpoint and its Playwright stubs.
+  - path: manage-availability-ui/src/App.tsx
+    summary: Sidebar navigation to extend.
+outputs:
+  - path: manage-availability-ui/src/availability/ViewAvailability.tsx
+    summary: The read-only screen (Weekly hours, Date-Specific Hours with replacement wording, Next 14 days, MeetingTimes; loading, empty, load error with Retry, unsupported schedule). Reads only through AvailabilityClient; reuses MeetingTimes, which shows even for an unsupported schedule.
+  - path: manage-availability-ui/src/availability/viewAvailabilityDates.ts
+    summary: Display-only date helpers ported from the prototype (formatting, effectiveDay for the 14-day list and the replaced weekly hours); ViewAvailability.css holds its styles, and .link-button moved into ManageAvailability.css.
+  - path: manage-availability-ui/src/App.tsx
+    summary: "View Availability" above "Manage Availability" and the default page; "Edit availability" goes to Manage.
+  - path: manage-availability-ui/src/availability/ManageAvailability.tsx
+    summary: Only change is the optional onView prop that renders the "View availability" link under the header.
+  - path: manage-availability-ui/src/availability/ViewAvailability.test.tsx
+    summary: Component tests with the mock client (content, override wording, 14-day derivation, states, navigation). ManageAvailability.test.tsx and DateSpecificHours.test.tsx now click "Manage Availability" first because View is the landing page.
+  - path: manage-availability-ui/e2e/viewAvailability.spec.ts
+    summary: Playwright scenarios against the real SchedulingService with stubbed Calendly (loaded, empty, load error with Retry, meeting-times error, unsupported schedule, View <-> Manage). e2e/navigation.ts (openManage) lets the existing specs reach Manage from the new landing page.
+  - path: manage-availability-ui/README.md
+    summary: Screen table, navigation and e2e landing page documented.

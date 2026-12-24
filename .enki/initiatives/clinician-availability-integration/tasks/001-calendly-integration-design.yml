@@ -1,0 +1,113 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "001"
+title: "Establish Calendly availability capabilities and agree the integration design"
+type: architecture
+mode: interactive
+dependencies: []
+status: done
+
+goal: >-
+  An integration-design Artifact, approved by the Initiative Owner, at
+  `.enki/initiatives/clinician-availability-integration/artifacts/integration-design.md`.
+  It establishes from the current Calendly API documentation whether a
+  Clinician's Weekly Hours and Date-Specific Hours can be written through
+  Calendly. It records, with rationale, the decisions the next planning wave
+  needs to slice tracer-bullet implementation Tasks: the fallback if
+  availability cannot be written, the system that holds the master copy of
+  availability, the API contract between the CTOP Setup Application and the
+  SchedulingService, how a Clinician is authenticated, the
+  clinician-to-Calendly mapping, time-zone handling, the event type and date
+  range behind Available Meeting Times, the end-to-end test strategy, and what
+  these decisions mean for the existing Manage Availability screen.
+instructions: |
+  1. **Research first, from primary sources.** Read the current Calendly API
+     v2 documentation (availability schedules, user busy times, event types,
+     event type available times, users/organization memberships,
+     authentication: personal access tokens vs OAuth, rate limits, webhooks).
+     For each capability the design relies on, cite the documentation page.
+     State plainly whether Weekly Hours and Date-Specific Hours can be
+     written; do not rely on memory or third-party posts. If the docs are
+     ambiguous, a throwaway probe against a Calendly test account is allowed,
+     only with the user's agreement and credentials they supply; record the
+     result, not the code, and never commit tokens.
+  2. **Present findings before deciding.** Show the user the capability
+     findings, then work through each decision with them, offering a
+     recommended option and its trade-offs. Use the grilling skill to
+     stress-test the proposed design before the user approves it.
+  3. **Decisions to settle** (each with options considered, choice and
+     rationale):
+     - Fallback if availability cannot be written (for example, Manage
+       Availability becomes read-only with a link to Calendly), and exactly
+       what changes in Manage Availability as a result; this is allowed by
+       the Initiative's Manage Availability constraint.
+     - Which system holds the master copy of availability, given that
+       Calendly remains the booking engine.
+     - The API contract between the CTOP Setup Application and the
+       SchedulingService: endpoints, payloads and error shapes, mapped to
+       the existing `AvailabilityClient` (`loadAvailability`,
+       `saveAvailability`, `getMeetingTimes`) and its types, noting any
+       change the client interface needs.
+     - How a Clinician is authenticated by the CTOP Setup Application and the
+       SchedulingService, and how the service enforces that a Clinician sees
+       and changes only their own availability.
+     - The clinician-to-Calendly mapping (identifier, where it lives, how it
+       is provisioned) and how the SchedulingService authenticates to
+       Calendly (token type, storage, configuration).
+     - Time-zone handling, starting from the Initiative constraint that hours
+       are shown in the time zone of the Clinician's Calendly schedule.
+     - Available Meeting Times: which event type is used, what date range is
+       shown, and how Calendly's limits (for example a maximum range per
+       request) are handled.
+     - End-to-end test strategy for both screens: a Calendly test account, a
+       recorded or stubbed Calendly boundary, or a combination, and where
+       each kind of test runs (locally, CI).
+  4. **Fit the existing skeleton.** Place the design in the existing .NET 10
+     solution under `SchedulingService/` (Api, Application, Domain,
+     Infrastructure and their test projects); say which layer owns which
+     responsibility. Do not write production code.
+  5. **Sketch the next wave.** End the Artifact with a short list of
+     candidate vertical increments (for example, "load a Clinician's real
+     availability end to end") so the next planning pass can slice from it;
+     these are suggestions, not Tasks.
+  6. **Domain and decisions.** Use the enki-with-domain skill to record new
+     terms (for example, the Calendly schedule and event type as used here)
+     in `.enki/docs/domain.md` and to record the key architectural decisions
+     (master copy, authentication, Calendly write fallback) as decision
+     records.
+  7. Add the Artifact to the Initiative's `artifacts` list and record outputs.
+skills:
+  - grilling
+  - enki-with-domain
+acceptance:
+  - The Artifact exists at `.enki/initiatives/clinician-availability-integration/artifacts/integration-design.md` and the Initiative Owner has approved it.
+  - It states whether Weekly Hours and Date-Specific Hours can be written through the Calendly API, citing the current Calendly documentation for each capability the design relies on.
+  - It records, with options, choice and rationale, every decision listed in the instructions — fallback and its effect on Manage Availability, master copy, API contract, Clinician authentication and own-availability enforcement, clinician-to-Calendly mapping and Calendly credentials, time-zone handling, Available Meeting Times event type and date range, and end-to-end test strategy.
+  - The API contract is mapped to the existing `AvailabilityClient` methods and types, with any needed interface change named.
+  - It assigns responsibilities to the existing SchedulingService projects and ends with candidate vertical increments for the next planning wave.
+  - New domain terms are in `.enki/docs/domain.md` and the key architectural decisions are recorded via the enki-with-domain skill.
+  - No production code was written, and no Calendly credentials were committed.
+  - The Artifact is listed in the Initiative's `artifacts`.
+
+references:
+  - path: .enki/initiatives/clinician-availability-integration/initiative.yml
+    summary: Brief, acceptance criteria and constraints the design must satisfy.
+  - path: https://developer.calendly.com/api-docs
+    summary: Calendly API v2 reference; the primary source for capability claims.
+  - path: manage-availability-ui/src/availability/availabilityClient.ts
+    summary: The client interface the API contract must serve; carries the open integration TODOs.
+  - path: manage-availability-ui/src/availability/types.ts
+    summary: Current UI payload shapes (Availability, WeeklyHoursDay, DateSpecificHoursEntry, MeetingTime).
+  - path: manage-availability-ui/README.md
+    summary: CTOP Setup Application structure, mock wiring in src/main.tsx, and open integration points.
+  - path: SchedulingService/SchedulingService.slnx
+    summary: The empty .NET 10 SchedulingService skeleton (Api, Application, Domain, Infrastructure, test projects) the design must fit.
+outputs:
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/integration-design.md
+    summary: Integration design, approved by the Initiative Owner.
+  - path: .enki/docs/domain.md
+    summary: Added Calendly Schedule and Event Type terms.
+  - path: .enki/docs/decisions/0001-calendly-holds-master-copy-of-availability.md
+    summary: Decision record for the master copy.
+  - path: .enki/docs/decisions/0002-availability-written-through-calendly-api.md
+    summary: Decision record for the Calendly write fallback and credentials.
