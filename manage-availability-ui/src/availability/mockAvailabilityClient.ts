@@ -18,8 +18,7 @@ function defaultAvailability(): Availability {
     weeklyHours: DAYS.map((day, index) => ({
       day,
       enabled: index < 5,
-      start: '09:00',
-      end: '17:00',
+      ranges: index < 5 ? [{ start: '09:00', end: '17:00' }] : [],
     })),
     dateSpecificHours: [],
   }

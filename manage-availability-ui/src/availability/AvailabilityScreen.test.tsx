@@ -17,7 +17,11 @@ const UNSUPPORTED = "This schedule uses hours this screen can't show. Manage it 
 function availabilityWith(dateSpecificHours: DateSpecificHoursEntry[] = []): Availability {
   return {
     timeZone: 'America/New_York',
-    weeklyHours: DAYS.map((day) => ({ day, enabled: day !== 'sunday', start: '09:00', end: '17:00' })),
+    weeklyHours: DAYS.map((day) => ({
+      day,
+      enabled: day !== 'sunday',
+      ranges: day !== 'sunday' ? [{ start: '09:00', end: '17:00' }] : [],
+    })),
     dateSpecificHours,
   }
 }
@@ -74,6 +78,57 @@ describe('Availability screen – view mode content', () => {
       expect.stringMatching(/^Saturday9:00\sAM\s–\s5:00\sPM$/),
       'SundayUnavailable',
     ])
+  })
+
+  it('lists every range of a weekday in start-time order', async () => {
+    const base = availabilityWith()
+    setup({
+      ...base,
+      weeklyHours: base.weeklyHours.map((d) =>
+        d.day === 'monday'
+          ? {
+              ...d,
+              ranges: [
+                { start: '13:00', end: '17:00' },
+                { start: '09:00', end: '12:00' },
+              ],
+            }
+          : d,
+      ),
+    })
+    await ready()
+
+    const monday = within(region('Weekly hours')).getAllByRole('listitem')[0]
+    expect(within(monday).getAllByText(/\d:\d\d\s[AP]M/).map((e) => e.textContent)).toEqual([
+      expect.stringMatching(/^9:00\sAM\s–\s12:00\sPM$/),
+      expect.stringMatching(/^1:00\sPM\s–\s5:00\sPM$/),
+    ])
+  })
+
+  it('lists all ranges of the weekday a Date-Specific Hours entry replaces', async () => {
+    const weekday = upcomingDate(false)
+    const base = availabilityWith([{ date: toYmd(weekday), start: '10:00', end: '12:00' }])
+    setup({
+      ...base,
+      weeklyHours: base.weeklyHours.map((d) =>
+        d.day === dayOf(weekday)
+          ? {
+              ...d,
+              ranges: [
+                { start: '09:00', end: '12:00' },
+                { start: '13:00', end: '17:00' },
+              ],
+            }
+          : d,
+      ),
+    })
+    await ready()
+
+    expect(within(region('Date-Specific Hours')).getByText(/Replaces your/)).toHaveTextContent(
+      new RegExp(
+        `Replaces your ${DAY_LABELS[dayOf(weekday)]} weekly hours \\(9:00\\sAM\\s–\\s12:00\\sPM, 1:00\\sPM\\s–\\s5:00\\sPM\\) on this date\\.`,
+      ),
+    )
   })
 
   it('is read-only: no inputs, no Save Availability and no Cancel', async () => {
@@ -146,7 +201,7 @@ describe('Availability screen – states', () => {
   it('shows the empty state for a Clinician with nothing set, not an error', async () => {
     const empty: Availability = {
       timeZone: 'UTC',
-      weeklyHours: DAYS.map((day) => ({ day, enabled: false, start: '09:00', end: '17:00' })),
+      weeklyHours: DAYS.map((day) => ({ day, enabled: false, ranges: [] })),
       dateSpecificHours: [],
     }
     setup(empty)

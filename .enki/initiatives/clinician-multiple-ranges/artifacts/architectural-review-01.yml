@@ -1,0 +1,133 @@
+# yaml-language-server: $schema: ../../../schemas/architectural-review.schema.yml
+
+sequence: 1
+done_tasks: ["001", "002"]
+outcome: findings
+
+coverage:
+  - rule: MOD-01
+    disposition: pass
+  - rule: MOD-02
+    disposition: pass
+    note: >-
+      WeeklyHoursDay.Single has test callers only. It exposes no hidden decision, so it adds little interface cost.
+  - rule: MOD-03
+    disposition: pass
+  - rule: MOD-04
+    disposition: finding
+    finding_refs: [AR-001]
+  - rule: MOD-05
+    disposition: pass
+  - rule: MOD-06
+    disposition: pass
+  - rule: DEP-01
+    disposition: pass
+  - rule: DEP-02
+    disposition: pass
+  - rule: DEP-03
+    disposition: pass
+  - rule: DEP-04
+    disposition: pass
+    note: >-
+      weeklyHoursRules.ts imports viewAvailabilityDates.ts, and AvailabilityReadOnly.tsx imports weeklyHoursRules.ts. No edge returns, so no cycle exists.
+  - rule: CHG-01
+    disposition: finding
+    finding_refs: [AR-002]
+  - rule: CHG-02
+    disposition: pass
+    note: >-
+      The ranges contract change reached Domain, Infrastructure, Api and UI. Each location is a direct producer or consumer of the contract.
+  - rule: CHG-03
+    disposition: pass
+    note: >-
+      The editor addresses ranges by index and date entries by local id. Range errors re-derive from the draft, so neither mechanism needs synchronized edits.
+  - rule: CHG-04
+    disposition: finding
+    finding_refs: [AR-001, AR-002]
+  - rule: BND-01
+    disposition: pass
+  - rule: BND-02
+    disposition: pass
+  - rule: BND-03
+    disposition: pass
+    note: >-
+      The Weekly Hours day carries both enabled and ranges. The GET response derives enabled from ranges. Planning settled this shape, and the UI toggle consumes enabled.
+  - rule: ABS-01
+    disposition: pass
+  - rule: ABS-02
+    disposition: pass
+  - rule: ABS-03
+    disposition: pass
+  - rule: TST-01
+    disposition: pass
+  - rule: TST-02
+    disposition: pass
+
+findings:
+  - id: AR-001
+    title: Callers re-implement the WeeklyHoursDay ordering and overlap invariant
+    rules: [MOD-04, CHG-04]
+    impact: subsystem
+    evidence:
+      - path: SchedulingService/SchedulingService.Domain/Entities/WeeklyHoursDay.cs
+        symbol: WeeklyHoursDay..ctor
+        observation: >-
+          The constructor sorts ranges and checks overlap with its own inline comparison. It does not use WeeklyHoursDay.Overlap. A failure raises only a message in InvalidAvailabilityException.
+      - path: SchedulingService/SchedulingService.Domain/Entities/WeeklyHoursDay.cs
+        symbol: WeeklyHoursDay.Overlap
+        observation: >-
+          The public predicate defines touching-allowed overlap. Production callers use it only to pre-check the constructor's invariant.
+      - path: SchedulingService/SchedulingService.Infrastructure/Calendly/CalendlyScheduleTranslator.cs
+        symbol: CalendlyScheduleTranslator.CreateDay
+        observation: >-
+          Ranges() sorts the intervals. CreateDay then scans adjacent pairs for overlap before it calls the constructor. The scan exists so that an overlap becomes UnsupportedScheduleException and not InvalidAvailabilityException.
+      - path: SchedulingService/SchedulingService/Endpoints/SaveAvailabilityRequest.cs
+        symbol: SaveAvailabilityRequest.ParseRanges
+        observation: >-
+          ParseRanges sorts the ranges and runs a third overlap scan before it calls the constructor. The scan exists so that an overlap becomes a per-range 422 field error.
+      - path: SchedulingService/SchedulingService.Infrastructure/Calendly/ScheduleRuleBuilder.cs
+        symbol: ScheduleRuleBuilder.Intervals
+        observation: >-
+          Intervals sorts WeeklyHoursDay.Ranges again. The Domain already guarantees start-time order.
+    rationale: >-
+      WeeklyHoursDay owns the ordering and overlap invariant. Its failure carries no structured conflict. Each caller that must report the conflict in its own contract therefore repeats the sort and the scan. Three scans now encode one policy. The Domain scan does not use the shared predicate. A change to the overlap rule, such as disallowing touching ranges, needs coordinated edits in Domain, Infrastructure and Api. A missed edit lets the pre-check and the invariant disagree. A disagreement in the translator surfaces as a 422 on load instead of the unsupported-schedule 409.
+    resolution: >-
+      WeeklyHoursDay owns ordering and overlap detection completely. The Domain reports an overlap as a structured result that names the conflicting ranges. CalendlyScheduleTranslator translates that result into UnsupportedScheduleException. SaveAvailabilityRequest translates it into field errors on the offending range. ScheduleRuleBuilder consumes WeeklyHoursDay.Ranges in its guaranteed order. Api and Infrastructure depend on the Domain for the policy. The Domain depends on neither.
+    validation:
+      - "Project code under SchedulingService/ contains one overlap scan for weekday ranges, in the Domain."
+      - "The WeeklyHoursDay invariant check and the overlap rule share one definition."
+      - "CalendlyScheduleTranslator and SaveAvailabilityRequest contain no sort or overlap comparison of weekday ranges."
+      - "ScheduleRuleBuilder emits weekday intervals without re-sorting WeeklyHoursDay.Ranges."
+
+  - id: AR-002
+    title: The UI Time Range rules have no single owner
+    rules: [CHG-01, CHG-04]
+    impact: local
+    evidence:
+      - path: manage-availability-ui/src/availability/weeklyHoursRules.ts
+        symbol: validateRange
+        observation: >-
+          validateRange checks a missing time, the 15-minute step and end after start, in that order, with three fixed messages.
+      - path: manage-availability-ui/src/availability/dateSpecificHoursRules.ts
+        symbol: validateDateSpecificHours
+        observation: >-
+          validateDateSpecificHours repeats the same three checks, in the same order, with the same three messages, for the times of one entry.
+      - path: manage-availability-ui/src/availability/dateSpecificHoursRules.ts
+        symbol: DEFAULT_START
+        observation: >-
+          DEFAULT_START and DEFAULT_END repeat the 09:00-17:00 default that weeklyHoursRules.ts defines as DEFAULT_RANGE.
+      - path: manage-availability-ui/src/availability/viewAvailabilityDates.ts
+        symbol: sortRanges
+        observation: >-
+          sortRanges and formatRange live in the view-date module. weeklyHoursRules.ts imports formatRange from it, and AvailabilityEditor.tsx imports sortRanges from it. The Time Range primitives are split across two modules that are named for other concerns.
+    rationale: >-
+      A Date-Specific Hours entry and a Weekly Hours range are both one Time Range. Two modules define the validity policy and the default of a Time Range independently. A change to the time step, a message or the default needs matching edits in both rule modules. A missed edit makes the two editors flag the same range differently.
+    resolution: >-
+      One UI Time Range module owns the validity of one range, its messages, its default, its ordering and its formatting. weeklyHoursRules.ts owns the per-day rules only: overlap within a day and the next added range. dateSpecificHoursRules.ts owns the per-date rules only: a valid and unique date. Both rule modules and the view depend on the Time Range module. The Time Range module depends only on types.ts.
+    validation:
+      - "The UI defines the missing-time, 15-minute-step and end-after-start checks and their messages once."
+      - "The UI defines the 09:00-17:00 default range once."
+      - "dateSpecificHoursRules.ts and weeklyHoursRules.ts import Time Range validity from one module and do not import each other."
+      - "viewAvailabilityDates.ts owns date helpers only."
+
+needs_verification: []

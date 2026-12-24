@@ -32,10 +32,33 @@ public class CalendlyScheduleTranslatorTests
         Assert.Equal(Enum.GetValues<Weekday>(), availability.WeeklyHours.Select(d => d.Day));
         var monday = availability.WeeklyHours[0];
         Assert.True(monday.Enabled);
-        Assert.Equal(new TimeOnly(9, 0), monday.Hours!.Start);
-        Assert.Equal(new TimeOnly(17, 30), monday.Hours.End);
+        var range = Assert.Single(monday.Ranges);
+        Assert.Equal(new TimeOnly(9, 0), range.Start);
+        Assert.Equal(new TimeOnly(17, 30), range.End);
         Assert.False(availability.WeeklyHours[1].Enabled);
-        Assert.Equal(new TimeOnly(10, 0), availability.WeeklyHours[6].Hours!.Start);
+        Assert.Equal(new TimeOnly(10, 0), Assert.Single(availability.WeeklyHours[6].Ranges).Start);
+    }
+
+    [Fact]
+    public void Supports_several_intervals_on_a_weekday_in_start_order()
+    {
+        var rules = FullWeek(Wday("tuesday", ("13:00", "17:00"), ("09:00", "12:00")));
+
+        var tuesday = CalendlyScheduleTranslator.Translate(Schedule(rules)).WeeklyHours[1];
+
+        Assert.Equal(
+            [(new TimeOnly(9, 0), new TimeOnly(12, 0)), (new TimeOnly(13, 0), new TimeOnly(17, 0))],
+            tuesday.Ranges.Select(r => (r.Start, r.End)));
+    }
+
+    [Fact]
+    public void Supports_weekday_intervals_that_only_touch()
+    {
+        var rules = FullWeek(Wday("tuesday", ("09:00", "12:00"), ("12:00", "13:00")));
+
+        var tuesday = CalendlyScheduleTranslator.Translate(Schedule(rules)).WeeklyHours[1];
+
+        Assert.Equal(2, tuesday.Ranges.Count);
     }
 
     [Fact]
@@ -72,7 +95,10 @@ public class CalendlyScheduleTranslatorTests
 
     public static TheoryData<string, CalendlyRule[]> UnsupportedSchedules() => new()
     {
-        { "two intervals on a weekday", FullWeek(Wday("tuesday", ("09:00", "12:00"), ("13:00", "17:00"))) },
+        { "overlapping intervals on a weekday", FullWeek(Wday("tuesday", ("09:00", "13:00"), ("12:00", "17:00"))) },
+        { "identical intervals on a weekday", FullWeek(Wday("tuesday", ("09:00", "12:00"), ("09:00", "12:00"))) },
+        { "an interval inside another on a weekday", FullWeek(Wday("tuesday", ("09:00", "17:00"), ("10:00", "11:00"))) },
+        { "a second weekday interval that cannot be read", FullWeek(Wday("tuesday", ("09:00", "12:00"), ("1pm", "17:00"))) },
         { "two intervals on a date", FullWeek().Append(Date("2026-12-22", ("09:00", "10:00"), ("11:00", "12:00"))).ToArray() },
         { "a date rule with no intervals", FullWeek().Append(Date("2026-12-22")).ToArray() },
         { "a repeated weekday rule", FullWeek().Append(Wday("monday", ("09:00", "17:00"))).Append(Wday("monday", ("10:00", "11:00"))).ToArray() },

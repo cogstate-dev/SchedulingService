@@ -32,3 +32,8 @@ input:focus-visible, button:focus-visible { outline: 2px solid #006bff; outline-
 
 .override-note { flex-basis: 100%; margin: 0; color: #5b6b7f; font-size: 14px; }
 
+.ranges { display: flex; flex-direction: column; gap: 10px; }
+.icon-button { width: 32px; height: 32px; padding: 0; line-height: 1; font-size: 18px; border-radius: 50%; }
+.ranges > .icon-button { align-self: flex-start; }
+.range .field-error { flex-basis: auto; margin: 4px 0 0; }
+.range-list { display: flex; flex-direction: column; gap: 2px; }

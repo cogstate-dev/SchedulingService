@@ -44,11 +44,11 @@ test('shows the real availability from the default Calendly Schedule in edit mod
   await expect(page.getByLabel('End time for date 2026-12-24')).toHaveValue('12:00')
 })
 
-test('says an unsupported schedule is managed in Calendly and shows no form and no Edit', async ({ page }) => {
+test('says a schedule with overlapping weekday intervals is managed in Calendly and shows no form and no Edit', async ({ page }) => {
   await arrangeSchedules(
     schedule(true, 'America/Chicago', [
       ...officeWeek().filter((r) => !(r.type === 'wday' && r.wday === 'tuesday')),
-      wday('tuesday', hours('09:00', '12:00'), hours('13:00', '17:00')),
+      wday('tuesday', hours('09:00', '13:00'), hours('12:00', '17:00')),
     ]),
   )
 
@@ -97,4 +97,15 @@ test('shows the load error when Calendly rate-limits, and Retry loads once Calen
   await page.getByRole('button', { name: 'Retry' }).click()
 
   await expect(page.getByTestId('time-zone')).toHaveText('Time zone: UTC')
+})
+
+test('treats a date rule with two intervals as unsupported', async ({ page }) => {
+  await arrangeSchedules(
+    schedule(true, 'UTC', [...officeWeek(), dateRule('2026-12-25', hours('09:00', '10:00'), hours('11:00', '12:00'))]),
+  )
+
+  await page.goto('/')
+
+  await expect(page.getByText(UNSUPPORTED)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit availability' })).toHaveCount(0)
 })

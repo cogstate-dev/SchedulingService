@@ -1,7 +1,7 @@
 import type { TimeOfDay } from './types'
 import { sortByDate, weekdayOf } from './dateSpecificHoursRules'
 import type { DateSpecificHoursDraft, DateSpecificHoursErrors } from './dateSpecificHoursRules'
-import { TIME_STEP_MINUTES } from './weeklyHoursRules'
+import { TIME_STEP_MINUTES } from './timeRange'
 
 interface Props {
   entries: DateSpecificHoursDraft[]

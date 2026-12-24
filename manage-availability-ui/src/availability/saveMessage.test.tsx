@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
+import { saveSuccessMessage } from './saveMessage'
+import type { Availability } from './types'
 import { AvailabilityClientProvider } from './AvailabilityClientProvider'
 import { AvailabilityScreen } from './AvailabilityScreen'
 import { createMockAvailabilityClient } from './mockAvailabilityClient'
@@ -109,5 +111,21 @@ describe('Availability – save success messages', () => {
     client.setSaveFailure(false)
     await save(user)
     expect(await status()).toHaveTextContent(/^Working hours saved\.$/)
+  })
+})
+
+describe('saveSuccessMessage – several ranges', () => {
+  const week = (monday: Array<{ start: string; end: string }>): Availability => ({
+    timeZone: 'UTC',
+    weeklyHours: [{ day: 'monday', enabled: true, ranges: monday }],
+    dateSpecificHours: [],
+  })
+
+  it('counts a change to any range as a Weekly Hours change', () => {
+    const baseline = week([{ start: '09:00', end: '12:00' }, { start: '13:00', end: '17:00' }])
+    const saved = week([{ start: '09:00', end: '12:00' }, { start: '13:00', end: '17:30' }])
+
+    expect(saveSuccessMessage(baseline, saved)).toBe('Working hours saved.')
+    expect(saveSuccessMessage(baseline, baseline)).toBe('Availability saved.')
   })
 })

@@ -11,12 +11,13 @@ public class ScheduleRuleBuilderTests
 
     private static Availability Sample(params DateSpecificHoursEntry[] dates) => new(
         "America/Chicago",
-        Enum.GetValues<Weekday>().Select(d => new WeeklyHoursDay(d, d switch
+        Enum.GetValues<Weekday>().Select(d => d switch
         {
-            Weekday.Monday => Range("09:00", "17:30"),
-            Weekday.Sunday => Range("10:00", "12:00"),
-            _ => null,
-        })),
+            Weekday.Monday => WeeklyHoursDay.Single(d, Range("09:00", "17:30")),
+            Weekday.Sunday => WeeklyHoursDay.Single(d, Range("10:00", "12:00")),
+            Weekday.Wednesday => new WeeklyHoursDay(d, [Range("14:00", "17:00"), Range("08:00", "12:00"), Range("12:00", "13:00")]),
+            _ => WeeklyHoursDay.Off(d),
+        }),
         dates);
 
     [Fact]
@@ -35,6 +36,16 @@ public class ScheduleRuleBuilderTests
         Assert.Equal(("09:00", "17:30"), (monday.From, monday.To));
         Assert.Empty(rules[2].Intervals);
         Assert.Empty(rules[6].Intervals);
+    }
+
+    [Fact]
+    public void Sends_every_range_of_a_day_as_an_interval_sorted_by_start_and_touching_ranges_stay_separate()
+    {
+        var wednesday = ScheduleRuleBuilder.Build(Sample()).Single(r => r.Wday == "wednesday");
+
+        Assert.Equal(
+            [("08:00", "12:00"), ("12:00", "13:00"), ("14:00", "17:00")],
+            wednesday.Intervals.Select(i => (i.From, i.To)));
     }
 
     [Fact]

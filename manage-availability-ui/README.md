@@ -18,7 +18,7 @@ npm run lint
 
 The app talks to the SchedulingService through relative `/api/...` paths. `npm run dev` proxies `/api` to `http://localhost:54638` (the service's http launch profile); set `API_PROXY_TARGET` to point elsewhere. Configure and start the service first (see the repository README: Calendly token and Clinician in user-secrets, then `dotnet run --project SchedulingService --launch-profile SchedulingService.Api` from `SchedulingService/`).
 
-The Availability screen then shows the Clinician's real Weekly Hours, Date-Specific Hours and time zone. If their Calendly Schedule holds hours the screen cannot represent (several intervals on one day or date, or a date with no intervals), it says so and points to Calendly instead of showing hours, and offers no Edit availability.
+The Availability screen then shows the Clinician's real Weekly Hours, Date-Specific Hours and time zone. If their Calendly Schedule holds hours the screen cannot represent (overlapping intervals on a weekday, several intervals or none on a date, or anything else it cannot show without loss), it says so and points to Calendly instead of showing hours, and offers no Edit availability.
 
 ### End-to-end tests
 
@@ -36,8 +36,8 @@ The Availability screen lives in `src/availability`:
 
 | Mode | Component | Purpose |
 | --- | --- | --- |
-| View (default) | `AvailabilityReadOnly.tsx` | Read-only, no inputs: Weekly hours; Date-Specific Hours (upcoming only, each saying which weekly hours it replaces); "Time zone: <zone>". Shown with "Edit availability" and, after a save, the success message. States (in `AvailabilityScreen.tsx`): loading, empty (all Unavailable, "No date-specific hours."), load error with Retry, unsupported schedule; "Edit availability" shows only when availability is loaded and supported. |
-| Edit | `AvailabilityEditor.tsx` | The same controls editable in place, started from the last loaded or saved availability, with Save Availability and Cancel. Cancel discards edits without a prompt and returns to view mode. A successful save returns to view mode showing the saved hours; a failed save shows the failure banner and stays in edit mode. |
+| View (default) | `AvailabilityReadOnly.tsx` | Read-only, no inputs: Weekly hours, with every time range of a weekday listed in start-time order; Date-Specific Hours (upcoming only, each saying which weekly hours, with all of that weekday's ranges, it replaces); "Time zone: <zone>". Shown with "Edit availability" and, after a save, the success message. States (in `AvailabilityScreen.tsx`): loading, empty (all Unavailable, "No date-specific hours."), load error with Retry, unsupported schedule; "Edit availability" shows only when availability is loaded and supported. |
+| Edit | `AvailabilityEditor.tsx` | The same controls editable in place (every range of an enabled weekday has its own start and end inputs, named "Monday start time" for a day with one range and "Monday range 2 start time" when it has several; a range with a missing time, a time off the 15-minute grid, an end not after its start, or an overlap with another range of that day is flagged on that range, touching ranges are allowed, and any error blocks Save; each enabled weekday has an "Add time range to Monday" icon button that appends a one-hour range starting one hour after the day's latest range ends, or with empty times, flagged, when that would end after 23:45; each range has a "Remove Monday range 2" icon button, hidden when it is the day's only range, which is turned off with its toggle instead; disabled days show neither; ranges keep their on-screen order while editing and are sorted by start time on save), started from the last loaded or saved availability, with Save Availability and Cancel. Cancel discards edits without a prompt and returns to view mode. A successful save returns to view mode showing the saved hours; a failed save shows the failure banner and stays in edit mode. |
 
 Both modes read and write through the same `AvailabilityClient` (`loadAvailability`, `saveAvailability`).
 
@@ -46,9 +46,11 @@ Both modes read and write through the same `AvailabilityClient` (`loadAvailabili
 | `AvailabilityScreen.tsx` | The screen: loads availability, holds the last loaded or saved availability, switches between view and edit mode, shows the success message |
 | `AvailabilityEditor.tsx` / `ManageAvailability.css` | Edit mode: form state (reducer), validation gate, Save Availability and Cancel |
 | `saveMessage.ts` | Pure helper: the success message for a save, from what changed against the last loaded or saved availability |
-| `AvailabilityReadOnly.tsx` / `ViewAvailability.css` | View mode rendering; `viewAvailabilityDates.ts` holds its date and time formatting and the effective hours of a date |
+| `AvailabilityReadOnly.tsx` / `ViewAvailability.css` | View mode rendering; `viewAvailabilityDates.ts` holds its date helpers and the effective hours of a date |
+| `timeRange.ts` | The one Time Range module (imports only `types.ts`): validity checks and their messages (missing time, off the 15-minute step, end not after start), the 15-minute step, the 09:00-17:00 default, ordering and formatting |
 | `WeeklyHours.tsx` | Presentational Weekly Hours list (Monday to Sunday) |
-| `weeklyHoursRules.ts` | Day labels and range validation |
+| `weeklyHoursRules.ts` | Per-day rules: day labels, overlaps within a day, and `nextRange` (the range added to a day) |
+| `dateSpecificHoursRules.ts` | Per-date rules: a valid and unique date |
 | `availabilityClient.ts` | The single client interface: `loadAvailability`, `saveAvailability` (TODOs for the open integration points live here) |
 | `httpAvailabilityClient.ts` | `AvailabilityClient` over `/api/availability`; rejects with `UnsupportedScheduleError` for the service's unsupported-schedule problem and `ApiError` otherwise (`availabilityErrors.ts`) |
 | `mockAvailabilityClient.ts` | In-memory mock for component tests; can simulate save failure |

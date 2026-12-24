@@ -34,16 +34,16 @@ cd ../manage-availability-ui
 npm run dev                                                                     # http://localhost:5173, proxies /api to the service
 ```
 
-`GET /api/availability` returns the default Calendly Schedule as the `Availability` shape (`timeZone`, seven `weeklyHours` days Monday to Sunday, `dateSpecificHours`). Failures are RFC 9457 `application/problem+json`:
+`GET /api/availability` returns the default Calendly Schedule as the `Availability` shape (`timeZone`, seven `weeklyHours` days Monday to Sunday, `dateSpecificHours`). A Weekly Hours day is `{ "day": "monday", "enabled": true, "ranges": [{ "start": "09:00", "end": "12:00" }, { "start": "13:00", "end": "17:00" }] }`: one or more time ranges (`"HH:mm"`) sorted by start, and `"ranges": []` for a disabled day. A Date-Specific Hours entry stays `{ "date": "2026-12-24", "start": "10:00", "end": "12:00" }`. Two ranges of one weekday overlap when one starts before the other ends; ranges that only touch (09:00-12:00 and 12:00-13:00) are allowed. Failures are RFC 9457 `application/problem+json`:
 
 | Status | When |
 | --- | --- |
 | 404 | The Clinician has no default Calendly Schedule |
-| 409, `type` `urn:ctop:scheduling:unsupported-schedule` | The schedule has more than one interval on a weekday or date, or a date rule with no intervals; the application cannot show it without loss, so it says to manage it in Calendly |
+| 409, `type` `urn:ctop:scheduling:unsupported-schedule` | The schedule has overlapping intervals on a weekday, more than one interval or none on a date rule, or anything else the application cannot represent; it cannot show it without loss, so it says to manage it in Calendly. Several non-overlapping intervals on a weekday are supported |
 | 429 | Calendly rate-limited the request (its `Retry-After` is passed through) |
 | 502 | Calendly could not be reached or answered 401, 403 or 5xx |
 
-`PUT /api/availability` saves the whole `Availability` (Save Availability replaces everything) and answers 204. The service re-reads the Clinician's default Calendly Schedule, then `PATCH`es it with seven `wday` rules (a disabled day has empty `intervals`) and one `date` rule per Date-Specific Hours entry. Calendly replaces the schedule's whole rule set, so rules not in the payload are dropped. Things to know:
+`PUT /api/availability` saves the whole `Availability` (Save Availability replaces everything) and answers 204. The service re-reads the Clinician's default Calendly Schedule, then `PATCH`es it with seven `wday` rules (one interval per time range, sorted by start; a disabled day has empty `intervals`) and one `date` rule per Date-Specific Hours entry. Calendly replaces the schedule's whole rule set, so rules not in the payload are dropped. Things to know:
 
 - The schedule keeps its own time zone; a `timeZone` sent by the client is ignored.
 - Date-Specific Hours dated before today **in the schedule's time zone** are dropped before writing (Calendly rejects past dates); this is not an error.
@@ -55,7 +55,7 @@ Save failures, also `application/problem+json`:
 | Status | When |
 | --- | --- |
 | 400 | The body is not JSON |
-| 422 with `errors` (field to messages, e.g. `weeklyHours[0].end`) | The payload is invalid: not seven distinct days, a time not as `HH:mm`, start not before end, an unreal or repeated date |
+| 422 with `errors` (field to messages, e.g. `weeklyHours[0].ranges[1].end`) | The payload is invalid: not seven distinct days, an enabled day with no ranges, a time not as `HH:mm`, a range whose end is not after its start, overlapping ranges on a weekday (the error is on the later range's `start` and names the range it overlaps), an unreal or repeated date |
 | 422 with Calendly's message in `detail` | Calendly answered 400 to the update |
 | 409, 429, 502 | As for `GET`, including 404 when there is no default schedule |
 

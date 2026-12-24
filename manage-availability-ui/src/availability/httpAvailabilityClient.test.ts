@@ -5,7 +5,17 @@ import type { Availability } from './types'
 
 const availability: Availability = {
   timeZone: 'America/New_York',
-  weeklyHours: [{ day: 'monday', enabled: true, start: '09:00', end: '17:00' }],
+  weeklyHours: [
+    {
+      day: 'monday',
+      enabled: true,
+      ranges: [
+        { start: '09:00', end: '12:00' },
+        { start: '13:00', end: '17:00' },
+      ],
+    },
+    { day: 'tuesday', enabled: false, ranges: [] },
+  ],
   dateSpecificHours: [{ date: '2026-12-24', start: '10:00', end: '12:00' }],
 }
 

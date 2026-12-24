@@ -6,6 +6,7 @@ import type { Availability } from './types'
  * sent to the client, so edits that cancel out are not counted.
  */
 export function saveSuccessMessage(baseline: Availability, saved: Availability): string {
+  // Weekly Hours are compared with all their ranges, so a change to any range counts.
   const weeklyChanged = JSON.stringify(baseline.weeklyHours) !== JSON.stringify(saved.weeklyHours)
   const dateChanged =
     JSON.stringify(baseline.dateSpecificHours) !== JSON.stringify(saved.dateSpecificHours)

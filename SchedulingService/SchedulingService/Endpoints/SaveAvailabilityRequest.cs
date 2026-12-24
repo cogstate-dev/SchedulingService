@@ -53,14 +53,14 @@ public sealed record SaveAvailabilityRequest(
 
                 if (!day.Enabled)
                 {
-                    week.Add(new WeeklyHoursDay(weekday, null));
+                    week.Add(WeeklyHoursDay.Off(weekday));
                     continue;
                 }
 
-                var hours = ParseHours(day.Start, day.End, field, Add);
-                if (hours is not null)
+                var ranges = ParseRanges(day.Ranges, field, Add);
+                if (ranges is not null)
                 {
-                    week.Add(new WeeklyHoursDay(weekday, hours));
+                    week.Add(new WeeklyHoursDay(weekday, ranges));
                 }
             }
         }
@@ -101,6 +101,58 @@ public sealed record SaveAvailabilityRequest(
         return (new Availability(TimeZone is { Length: > 0 } ? TimeZone : "UTC", week, dates), []);
     }
 
+    /// <summary>
+    /// An available day's time ranges, or null after reporting each problem on its range: an unreadable time,
+    /// an end not after its start, no ranges at all, or a range that overlaps another one (touching is fine).
+    /// </summary>
+    private static List<HoursRange>? ParseRanges(List<TimeRangeRequest?>? ranges, string dayField, Action<string, string> add)
+    {
+        if (ranges is null || ranges.Count == 0)
+        {
+            add($"{dayField}.ranges", "An available day needs at least one time range.");
+            return null;
+        }
+
+        var parsed = new List<(int Index, HoursRange Range)>();
+        var failed = false;
+        for (var i = 0; i < ranges.Count; i++)
+        {
+            var field = $"{dayField}.ranges[{i}]";
+            var range = ranges[i];
+            var hours = range is null
+                ? ReportMissing(field, add)
+                : ParseHours(range.Start, range.End, field, add);
+            if (hours is null)
+            {
+                failed = true;
+            }
+            else
+            {
+                parsed.Add((i, hours));
+            }
+        }
+
+        // The Domain reports each overlap by position among the parsed ranges; the error goes on the later
+        // range and names the earlier range it runs into.
+        foreach (var conflict in WeeklyHoursDay.FindOverlaps(parsed.Select(p => p.Range).ToList()))
+        {
+            failed = true;
+            var later = parsed[conflict.Later];
+            var earlier = parsed[conflict.Earlier];
+            add(
+                $"{dayField}.ranges[{later.Index}].start",
+                $"This range overlaps range {earlier.Index + 1} ({earlier.Range.Start:HH\\:mm}-{earlier.Range.End:HH\\:mm}) on the same day.");
+        }
+
+        return failed ? null : parsed.Select(p => p.Range).ToList();
+    }
+
+    private static HoursRange? ReportMissing(string field, Action<string, string> add)
+    {
+        add(field, "A time range with a start and an end is required.");
+        return null;
+    }
+
     private static HoursRange? ParseHours(string? start, string? end, string field, Action<string, string> add)
     {
         var startOk = TimeOnly.TryParseExact(start, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from);
@@ -139,6 +191,8 @@ public sealed record SaveAvailabilityRequest(
     }
 }
 
-public sealed record WeeklyHoursDayRequest(string? Day, bool Enabled, string? Start, string? End);
+public sealed record WeeklyHoursDayRequest(string? Day, bool Enabled, List<TimeRangeRequest?>? Ranges);
+
+public sealed record TimeRangeRequest(string? Start, string? End);
 
 public sealed record DateSpecificHoursRequest(string? Date, string? Start, string? End);

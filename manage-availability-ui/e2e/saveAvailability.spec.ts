@@ -204,12 +204,12 @@ test('never overwrites a schedule that became unsupported after it was loaded', 
   await openEdit(page)
   await expect(page.getByTestId('time-zone')).toBeVisible()
 
-  // Someone adds a second interval to Monday in Calendly while the form is open.
+  // Someone adds an overlapping interval to Monday in Calendly while the form is open.
   await resetStub()
   await arrangeSchedules(
     schedule(true, 'UTC', [
       ...officeWeek().filter((r) => !(r.type === 'wday' && r.wday === 'monday')),
-      wday('monday', hours('09:00', '12:00'), hours('13:00', '17:00')),
+      wday('monday', hours('09:00', '13:00'), hours('12:00', '17:00')),
     ]),
   )
   await arrangeUpdateResponse(200)
@@ -230,4 +230,141 @@ test('offers no way to edit or save a schedule that is unsupported when loaded',
   await expect(page.getByRole('button', { name: 'Edit availability' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Save Availability' })).toHaveCount(0)
   expect(await receivedUpdates()).toHaveLength(0)
+})
+
+test('shows two ranges on Monday, saves a changed range with both intervals, and a reload shows both', async ({ page }) => {
+  const monday = [wday('monday', hours('09:00', '12:00'), hours('13:00', '17:00'))]
+  const week = (rules: ReturnType<typeof wday>[]) => [
+    ...officeWeek().filter((r) => !(r.type === 'wday' && r.wday === 'monday')),
+    ...rules,
+  ]
+  await arrangeSchedules(schedule(true, 'UTC', week(monday)))
+  await arrangeUpdateResponse(200)
+
+  await page.goto('/')
+  await expect(weeklyRows(page).nth(0).locator('.range-list > span')).toHaveText([
+    /^9:00\sAM\s–\s12:00\sPM$/,
+    /^1:00\sPM\s–\s5:00\sPM$/,
+  ])
+
+  await page.getByRole('button', { name: 'Edit availability' }).click()
+  await expect(page.getByLabel('Monday range 1 start time')).toHaveValue('09:00')
+  await expect(page.getByLabel('Monday range 2 end time')).toHaveValue('17:00')
+  await page.getByLabel('Monday range 2 end time').fill('17:30')
+  await save(page)
+  await expect(page.getByText(WORKING_SAVED)).toBeVisible()
+
+  const [update, ...others] = await receivedUpdates()
+  expect(others).toHaveLength(0)
+  const savedMonday = update?.body.rules.find((r) => r.type === 'wday' && r.wday === 'monday')
+  expect(savedMonday).toEqual(wday('monday', hours('09:00', '12:00'), hours('13:00', '17:30')))
+  await expect(page.getByRole('switch')).toHaveCount(0)
+  await expect(weeklyRows(page).nth(0).locator('.range-list > span')).toHaveText([
+    /^9:00\sAM\s–\s12:00\sPM$/,
+    /^1:00\sPM\s–\s5:30\sPM$/,
+  ])
+
+  // Calendly now holds what was saved; a reload shows both ranges.
+  await resetStub()
+  await arrangeSchedules(schedule(true, 'UTC', update!.body.rules))
+  await page.goto('/')
+  await expect(weeklyRows(page).nth(0).locator('.range-list > span')).toHaveText([
+    /^9:00\sAM\s–\s12:00\sPM$/,
+    /^1:00\sPM\s–\s5:30\sPM$/,
+  ])
+})
+
+test('flags an overlapping range and blocks Save until it is fixed; touching ranges save', async ({ page }) => {
+  await arrangeSchedules(
+    schedule(true, 'UTC', [
+      ...officeWeek().filter((r) => !(r.type === 'wday' && r.wday === 'monday')),
+      wday('monday', hours('09:00', '12:00'), hours('13:00', '17:00')),
+    ]),
+  )
+  await arrangeUpdateResponse(200)
+  await openEdit(page)
+
+  await page.getByLabel('Monday range 2 start time').fill('11:30')
+
+  await expect(page.getByText(/^Overlaps the .* range\.$/)).toHaveCount(2)
+  await expect(page.getByLabel('Monday range 2 start time')).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('button', { name: 'Save Availability' })).toBeDisabled()
+  expect(await receivedUpdates()).toHaveLength(0)
+
+  await page.getByLabel('Monday range 2 start time').fill('12:00')
+  await expect(page.getByText(/Overlaps/)).toHaveCount(0)
+  await save(page)
+  await expect(page.getByText(WORKING_SAVED)).toBeVisible()
+  const [update] = await receivedUpdates()
+  expect(update?.body.rules.find((r) => r.type === 'wday' && r.wday === 'monday')).toEqual(
+    wday('monday', hours('09:00', '12:00'), hours('12:00', '17:00')),
+  )
+})
+
+const mondayRule = (rules: Array<{ type: string; wday?: string }>) =>
+  rules.find((r) => r.type === 'wday' && r.wday === 'monday')
+
+test('adds a second range to a weekday and saves it; the PATCH carries both intervals and a reload shows both', async ({ page }) => {
+  await arrangeSchedules(schedule(true, 'UTC', officeWeek()))
+  await arrangeUpdateResponse(200)
+  await openEdit(page)
+
+  await page.getByRole('button', { name: 'Add time range to Monday' }).click()
+  await expect(page.getByLabel('Monday range 2 start time')).toHaveValue('18:00')
+  await expect(page.getByLabel('Monday range 2 end time')).toHaveValue('19:00')
+  await save(page)
+  await expect(page.getByText(WORKING_SAVED)).toBeVisible()
+
+  const [update, ...others] = await receivedUpdates()
+  expect(others).toHaveLength(0)
+  expect(mondayRule(update!.body.rules)).toEqual(wday('monday', hours('09:00', '17:00'), hours('18:00', '19:00')))
+  await expect(page.getByRole('switch')).toHaveCount(0)
+  const expectBoth = () =>
+    expect(weeklyRows(page).nth(0).locator('.range-list > span')).toHaveText([
+      /^9:00\sAM\s–\s5:00\sPM$/,
+      /^6:00\sPM\s–\s7:00\sPM$/,
+    ])
+  await expectBoth()
+
+  await resetStub()
+  await arrangeSchedules(schedule(true, 'UTC', update!.body.rules))
+  await page.goto('/')
+  await expectBoth()
+})
+
+test('removes one of two ranges and saves it; the PATCH carries one interval and a reload shows one', async ({ page }) => {
+  await arrangeSchedules(
+    schedule(true, 'UTC', [
+      ...officeWeek().filter((r) => !(r.type === 'wday' && r.wday === 'monday')),
+      wday('monday', hours('09:00', '12:00'), hours('13:00', '17:00')),
+    ]),
+  )
+  await arrangeUpdateResponse(200)
+  await openEdit(page)
+
+  await page.getByRole('button', { name: 'Remove Monday range 1' }).click()
+  // The remaining range is the day's only one: no remove control, plain names.
+  await expect(page.getByRole('button', { name: /^Remove Monday/ })).toHaveCount(0)
+  await expect(page.getByLabel('Monday start time')).toHaveValue('13:00')
+  await save(page)
+  await expect(page.getByText(WORKING_SAVED)).toBeVisible()
+
+  const [update, ...others] = await receivedUpdates()
+  expect(others).toHaveLength(0)
+  expect(mondayRule(update!.body.rules)).toEqual(wday('monday', hours('13:00', '17:00')))
+  await expect(weeklyRows(page).nth(0)).toHaveText(/^Monday1:00\sPM\s–\s5:00\sPM$/)
+
+  await resetStub()
+  await arrangeSchedules(schedule(true, 'UTC', update!.body.rules))
+  await page.goto('/')
+  await expect(weeklyRows(page).nth(0)).toHaveText(/^Monday1:00\sPM\s–\s5:00\sPM$/)
+})
+
+test("offers no remove control for a day's last range, and none on disabled days", async ({ page }) => {
+  await arrangeSchedules(schedule(true, 'UTC', officeWeek()))
+  await openEdit(page)
+
+  await expect(page.getByRole('button', { name: /^Remove / })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add time range to Monday' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add time range to Saturday' })).toHaveCount(0)
 })

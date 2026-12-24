@@ -1,0 +1,47 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "005"
+title: "Point the UI README file table at the Time Range module"
+type: documentation
+mode: autonomous
+dependencies: ["004"]
+status: done
+
+goal: >-
+  The file table in `manage-availability-ui/README.md` matches
+  `manage-availability-ui/src/availability/` after Task 004. It has a row for
+  `timeRange.ts`, the one Time Range module (validity checks and their
+  messages, the 15-minute step, the 09:00-17:00 default, ordering and
+  formatting). `weeklyHoursRules.ts` is described by its per-day rules only
+  (day labels, overlaps within a day, `nextRange`). `viewAvailabilityDates.ts`
+  is described as date helpers and the effective hours of a date only. A row
+  for `dateSpecificHoursRules.ts` (per-date rules: a valid and unique date)
+  completes the table.
+instructions: |
+  Settled at planning (Initiative Owner, 2026-12-23); do not re-decide.
+
+  1. **Docs only.** Edit only the file table in `manage-availability-ui/README.md`
+     and, where it repeats the same stale claim, the surrounding sentence. No
+     change to code, tests, `SchedulingService/`, the root `README.md` or
+     `.enki/docs/domain.md`.
+  2. Read `timeRange.ts`, `weeklyHoursRules.ts`, `dateSpecificHoursRules.ts` and
+     `viewAvailabilityDates.ts` and describe each by what it exports now. Use the
+     domain term "Time Range" as `.enki/docs/domain.md` defines it.
+  3. Keep the table's existing style: one short role per row, file names in
+     backticks. Put the new rows next to the modules they relate to.
+  4. Do not commit. Record outputs.
+skills: []
+acceptance:
+  - "The file table has a `timeRange.ts` row describing it as the one Time Range module: validity and its messages, the 15-minute step, the 09:00-17:00 default, ordering and formatting."
+  - "The `weeklyHoursRules.ts` row names only per-day rules (day labels, overlaps within a day, `nextRange`); the `viewAvailabilityDates.ts` mention names only date helpers and the effective hours of a date; a `dateSpecificHoursRules.ts` row names the per-date rules."
+  - "Every file the table names exists under `manage-availability-ui/src/`, and no row claims a responsibility its file no longer has."
+  - "Only `manage-availability-ui/README.md` changes."
+
+references:
+  - path: .enki/initiatives/clinician-multiple-ranges/tasks/004-ui-time-range-module.yml
+    summary: Outputs describe what moved into timeRange.ts and what each rule module keeps.
+  - path: manage-availability-ui/README.md
+    summary: The file table to correct (the Structure section's File/Role table).
+outputs:
+  - path: manage-availability-ui/README.md
+    summary: "File table: new timeRange.ts row (the one Time Range module); weeklyHoursRules.ts described by per-day rules only; viewAvailabilityDates.ts by date helpers and effective hours; new dateSpecificHoursRules.ts row (per-date rules)."

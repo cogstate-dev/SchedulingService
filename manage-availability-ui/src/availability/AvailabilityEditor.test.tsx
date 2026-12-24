@@ -130,8 +130,8 @@ describe('Availability edit mode – Weekly Hours', () => {
     }
     await user.click(screen.getByRole('button', { name: 'Save Availability' }))
     await screen.findByText('Working hours saved.')
-    expect(save.mock.calls[0][0].weeklyHours[4]).toMatchObject({
-      day: 'friday', start: '09:15', end: '16:45',
+    expect(save.mock.calls[0][0].weeklyHours[4]).toEqual({
+      day: 'friday', enabled: true, ranges: [{ start: '09:15', end: '16:45' }],
     })
   })
 
@@ -166,8 +166,9 @@ describe('Availability edit mode – Weekly Hours', () => {
     const sent = save.mock.calls[0][0]
     expect(sent.weeklyHours).toHaveLength(7)
     expect(sent.weeklyHours[5]).toEqual({
-      day: 'saturday', enabled: true, start: '09:00', end: '17:00',
+      day: 'saturday', enabled: true, ranges: [{ start: '09:00', end: '17:00' }],
     })
+    expect(sent.weeklyHours[6]).toEqual({ day: 'sunday', enabled: false, ranges: [] })
   })
 
   it('shows a failure message when the save fails', async () => {
@@ -201,5 +202,246 @@ describe('Availability edit mode – Weekly Hours', () => {
     await user.click(screen.getByRole('button', { name: 'Availability' }))
     await ready()
     expect(screen.getByLabelText('Sunday start time')).toHaveValue('10:15')
+  })
+})
+
+describe('Availability edit mode – several time ranges per weekday', () => {
+  /** Monday has 09:00-12:00 and 13:00-17:00; the other weekdays keep their one range. */
+  function setupTwoRanges() {
+    const client = createMockAvailabilityClient({ latencyMs: 0 })
+    vi.spyOn(client, 'loadAvailability').mockImplementation(async () => {
+      const base = await createMockAvailabilityClient({ latencyMs: 0 }).loadAvailability()
+      return {
+        ...base,
+        weeklyHours: base.weeklyHours.map((d) =>
+          d.day === 'monday'
+            ? {
+                ...d,
+                ranges: [
+                  { start: '09:00', end: '12:00' },
+                  { start: '13:00', end: '17:00' },
+                ],
+              }
+            : d,
+        ),
+      }
+    })
+    const save = vi.spyOn(client, 'saveAvailability')
+    render(
+      <AvailabilityClientProvider client={client}>
+        <AvailabilityScreen />
+      </AvailabilityClientProvider>,
+    )
+    return { client, save, user: userEvent.setup() }
+  }
+
+  const saveButton = () => screen.getByRole('button', { name: 'Save Availability' })
+
+  async function setTime(user: ReturnType<typeof userEvent.setup>, label: string, value: string) {
+    const input = screen.getByLabelText(label)
+    await user.clear(input)
+    await user.type(input, value)
+  }
+
+  it('shows every range with its own start and end inputs and distinct names', async () => {
+    setupTwoRanges()
+    await ready()
+
+    // Tuesday has one range, so it keeps the plain names.
+    expect(screen.getByLabelText('Tuesday start time')).toHaveValue('09:00')
+    expect(screen.getByLabelText('Monday range 1 start time')).toBeInTheDocument()
+    expect(screen.getByLabelText('Monday range 1 end time')).toBeInTheDocument()
+    expect(screen.getByLabelText('Monday range 2 start time')).toBeInTheDocument()
+    expect(screen.getByLabelText('Monday range 2 end time')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Monday start time')).not.toBeInTheDocument()
+  })
+
+  it('saves all ranges of a day sorted by start, after editing one of them', async () => {
+    const { user, save } = setupTwoRanges()
+    await ready()
+
+    // Moving the first range after the second one: it is sent after it.
+    await setTime(user, 'Monday range 1 start time', '18:00')
+    await setTime(user, 'Monday range 1 end time', '19:00')
+    await user.click(saveButton())
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Working hours saved.')
+    expect(save.mock.calls[0][0].weeklyHours[0]).toEqual({
+      day: 'monday',
+      enabled: true,
+      ranges: [
+        { start: '13:00', end: '17:00' },
+        { start: '18:00', end: '19:00' },
+      ],
+    })
+  })
+
+  it('flags an overlap on both ranges and blocks Save; touching ranges are allowed', async () => {
+    const { user } = setupTwoRanges()
+    await ready()
+
+    await setTime(user, 'Monday range 2 start time', '11:30')
+    expect(screen.getAllByText(/^Overlaps the .* range\.$/)).toHaveLength(2)
+    expect(screen.getByLabelText('Monday range 1 end time')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Monday range 2 start time')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Tuesday start time')).not.toHaveAttribute('aria-invalid')
+    expect(saveButton()).toBeDisabled()
+
+    // Starting exactly when the first range ends only touches it.
+    await setTime(user, 'Monday range 2 start time', '12:00')
+    expect(screen.queryByText(/Overlaps/)).not.toBeInTheDocument()
+    expect(saveButton()).toBeEnabled()
+  })
+
+  it('flags an invalid range on that range only', async () => {
+    const { user } = setupTwoRanges()
+    await ready()
+
+    await setTime(user, 'Monday range 2 end time', '08:00')
+
+    expect(screen.getByText('End time must be after start time.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Monday range 2 end time')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByLabelText('Monday range 1 end time')).not.toHaveAttribute('aria-invalid')
+    expect(saveButton()).toBeDisabled()
+  })
+})
+
+describe('Availability edit mode – adding and removing time ranges', () => {
+  function setupDefault() {
+    const client = createMockAvailabilityClient({ latencyMs: 0 })
+    const save = vi.spyOn(client, 'saveAvailability')
+    render(
+      <AvailabilityClientProvider client={client}>
+        <AvailabilityScreen />
+      </AvailabilityClientProvider>,
+    )
+    return { save, user: userEvent.setup() }
+  }
+
+  const saveButton = () => screen.getByRole('button', { name: 'Save Availability' })
+
+  async function setTime(user: ReturnType<typeof userEvent.setup>, label: string, value: string) {
+    const input = screen.getByLabelText(label)
+    await user.clear(input)
+    await user.type(input, value)
+  }
+
+  it('adds a one-hour range starting one hour after the latest range ends', async () => {
+    const { user } = setupDefault()
+    await ready()
+
+    await user.click(screen.getByRole('button', { name: 'Add time range to Monday' }))
+
+    expect(screen.getByLabelText('Monday range 1 end time')).toHaveValue('17:00')
+    expect(screen.getByLabelText('Monday range 2 start time')).toHaveValue('18:00')
+    expect(screen.getByLabelText('Monday range 2 end time')).toHaveValue('19:00')
+    expect(screen.queryByText(/Enter a start and an end time/)).not.toBeInTheDocument()
+    expect(saveButton()).toBeEnabled()
+  })
+
+  it('adds a range with empty, flagged times when it would end after 23:45', async () => {
+    const { user, save } = setupDefault()
+    await ready()
+    await setTime(user, 'Monday end time', '22:45')
+
+    await user.click(screen.getByRole('button', { name: 'Add time range to Monday' }))
+
+    expect(screen.getByLabelText('Monday range 2 start time')).toHaveValue('')
+    expect(screen.getByLabelText('Monday range 2 end time')).toHaveValue('')
+    expect(screen.getByText('Enter a start and an end time.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Monday range 2 start time')).toHaveAttribute('aria-invalid', 'true')
+    expect(saveButton()).toBeDisabled()
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('removes a range, clears its errors and re-validates the day', async () => {
+    const { user } = setupDefault()
+    await ready()
+    await user.click(screen.getByRole('button', { name: 'Add time range to Monday' }))
+    await setTime(user, 'Monday range 2 start time', '16:00')
+    expect(screen.getAllByText(/^Overlaps the .* range\.$/)).toHaveLength(2)
+    expect(saveButton()).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: 'Remove Monday range 2' }))
+
+    expect(screen.queryByText(/Overlaps/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Monday start time')).toHaveValue('09:00')
+    expect(screen.queryByLabelText('Monday range 2 start time')).not.toBeInTheDocument()
+    expect(saveButton()).toBeEnabled()
+  })
+
+  it("has no remove control for a day's only range", async () => {
+    const { user } = setupDefault()
+    await ready()
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Add time range to Monday' }))
+    expect(screen.getAllByRole('button', { name: /^Remove Monday range/ })).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: 'Remove Monday range 1' }))
+
+    expect(screen.queryByRole('button', { name: /^Remove / })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Monday start time')).toHaveValue('18:00')
+  })
+
+  it('shows no add or remove controls on disabled days', async () => {
+    const { user } = setupDefault()
+    await ready()
+    expect(screen.queryByRole('button', { name: 'Add time range to Saturday' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Add time range to Monday' }))
+    await user.click(screen.getByRole('switch', { name: 'Monday' }))
+    expect(screen.queryByRole('button', { name: 'Add time range to Monday' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^Remove Monday/ })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('switch', { name: 'Saturday' }))
+    expect(screen.getByLabelText('Saturday start time')).toHaveValue('09:00')
+    expect(screen.getByRole('button', { name: 'Add time range to Saturday' })).toBeInTheDocument()
+  })
+
+  it('blocks Save for an added range that overlaps another', async () => {
+    const { user, save } = setupDefault()
+    await ready()
+    await user.click(screen.getByRole('button', { name: 'Add time range to Monday' }))
+
+    await setTime(user, 'Monday range 2 start time', '16:30')
+
+    expect(screen.getAllByText(/^Overlaps the .* range\.$/)).toHaveLength(2)
+    expect(saveButton()).toBeDisabled()
+    await user.click(saveButton())
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('saves added and removed ranges', async () => {
+    const { user, save } = setupDefault()
+    await ready()
+    await user.click(screen.getByRole('button', { name: 'Add time range to Monday' }))
+    await user.click(screen.getByRole('button', { name: 'Add time range to Tuesday' }))
+    await user.click(screen.getByRole('button', { name: 'Remove Tuesday range 1' }))
+    await user.click(saveButton())
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Working hours saved.')
+    const sent = save.mock.calls[0][0].weeklyHours
+    expect(sent[0].ranges).toEqual([
+      { start: '09:00', end: '17:00' },
+      { start: '18:00', end: '19:00' },
+    ])
+    expect(sent[1].ranges).toEqual([{ start: '18:00', end: '19:00' }])
+  })
+
+  it('discards added and removed ranges on Cancel, without saving', async () => {
+    const { user, save } = setupDefault()
+    await ready()
+    await user.click(screen.getByRole('button', { name: 'Add time range to Monday' }))
+    await user.click(screen.getByRole('button', { name: 'Add time range to Tuesday' }))
+    await user.click(screen.getByRole('button', { name: 'Remove Tuesday range 1' }))
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(await screen.findByRole('button', { name: 'Edit availability' }))
+    await screen.findByRole('switch', { name: 'Monday' })
+
+    expect(screen.getByLabelText('Monday start time')).toHaveValue('09:00')
+    expect(screen.queryByLabelText('Monday range 2 start time')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Tuesday start time')).toHaveValue('09:00')
+    expect(save).not.toHaveBeenCalled()
   })
 })

@@ -1,0 +1,148 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "001"
+title: "Show, edit and save several time ranges per weekday"
+type: implementation
+mode: autonomous
+dependencies: []
+status: done
+
+goal: >-
+  A Calendly Schedule with several intervals on a weekday is supported end to
+  end. The availability screen's view mode shows every time range of each
+  weekday in start-time order (also in the Date-Specific Hours "Replaces your
+  … weekly hours …" wording). Edit mode shows every range with editable start
+  and end times, and Save writes all of them as intervals of that weekday's
+  Calendly `wday` rule through `PUT /api/availability`, with "Working hours
+  saved." and the same ranges after reload. Invalid or overlapping ranges are
+  flagged on the range and block Save in the UI, and the SchedulingService
+  rejects them with 422. Adding and removing ranges is not part of this Task
+  (Task 002); single-range schedules behave exactly as before.
+instructions: |
+  Settled at planning (Initiative Owner, 2026-12-23); do not re-decide.
+
+  1. **Contract (changes UI and service together).** In `GET` and
+     `PUT /api/availability` and in `types.ts`, a Weekly Hours day becomes
+     `{ day, enabled, ranges: [{ start, end }] }` ("HH:mm"), replacing
+     `start`/`end`. A disabled day has `ranges: []`; an enabled day has one or
+     more ranges. Date-Specific Hours entries keep `{ date, start, end }`.
+     Ranges are returned and sent sorted by start time.
+  2. **Overlap rule.** Two ranges on the same weekday overlap when one starts
+     before the other ends. Ranges that only touch (09:00–12:00 and
+     12:00–13:00) are allowed and saved as two intervals.
+  3. **Domain.** `WeeklyHoursDay` holds a list of `HoursRange`, sorted, with
+     no overlaps (touching allowed); enforce this in the Domain model.
+  4. **Reading from Calendly.** In `CalendlyScheduleTranslator`, a `wday` rule
+     with several valid intervals is supported. Weekday intervals that
+     overlap stay unsupported, as do date rules with several intervals or
+     none and every other case unsupported today. Keep the translator as the
+     single place that decides support, so the save guard (no PATCH for an
+     unsupported schedule) keeps working unchanged.
+  5. **Writing to Calendly.** `ScheduleRuleBuilder` sends every range of a
+     day as an interval of its `wday` rule, sorted; a disabled day still has
+     empty intervals. Time zone, past-date filtering and error mapping are
+     unchanged.
+  6. **API validation.** `SaveAvailabilityRequest` reports problems per range
+     as 422 field errors (for example `weeklyHours[0].ranges[1].end`): bad
+     "HH:mm", end not after start, an enabled day with no ranges, and
+     overlaps (the error names the overlapping range).
+  7. **UI.**
+     - View mode (`AvailabilityReadOnly.tsx`): list each day's ranges in
+       start order; the Date-Specific Hours "Replaces your … weekly hours (…)"
+       wording lists all of that weekday's ranges.
+     - Edit mode (`WeeklyHours.tsx`, `weeklyHoursRules.ts`, the editor's
+       state): every range of an enabled day has its own start and end
+       inputs. Turning a day on gives it one range 09:00–17:00 as today.
+       Validation runs per range (missing time, not in 15-minute steps, end
+       not after start, overlaps another range on that day); the error is
+       shown on the offending range, and any error blocks Save as today.
+     - Accessible names: keep "Monday start time" / "Monday end time" for a
+       day with one range; when a day has several, give each range a distinct
+       name (for example "Monday range 2 start time").
+     - `saveMessage.ts` keeps its rules; a change to any range counts as a
+       Weekly Hours change.
+  8. **Tests.** Domain, translator and rule-builder unit tests (several
+     intervals, touching allowed, overlap unsupported or rejected); Api tests
+     for the new contract and per-range 422 errors; Infrastructure
+     integration test asserting the exact PATCH body with two intervals on
+     one weekday; component tests for view and edit of several ranges and
+     overlap blocking Save; Playwright against the real SchedulingService
+     with stubbed Calendly: a schedule with two ranges on Monday shown in
+     view mode, one range's time changed and saved ("Working hours saved."),
+     the PATCH carries both intervals, and a reload shows both ranges; an
+     overlapping edit flagged with Save blocked. Update existing tests to the
+     new contract; existing single-range, Date-Specific Hours, Cancel,
+     load-error and unsupported scenarios keep passing. The unsupported e2e
+     scenarios must now use a schedule that is still unsupported (for
+     example a date rule with two intervals or overlapping weekday
+     intervals).
+  9. **Docs.** Root `README.md`: the contract shape and the narrowed
+     unsupported-schedule rule. `manage-availability-ui/README.md`: several
+     ranges per weekday in view and edit. `.enki/docs/domain.md`: Weekly
+     Hours is one or more time ranges per weekday; add a term for one range
+     (prefer "Time Range"), using the enki-with-domain guidance.
+  10. No save against a real Calendly account (decision 0003). Do not commit.
+      Playwright Chromium is not installed on this machine; run end-to-end
+      tests with `E2E_BROWSER_CHANNEL=msedge`.
+  11. Record outputs.
+skills:
+  - enki-with-domain
+acceptance:
+  - "`GET` and `PUT /api/availability` and `types.ts` use `{ day, enabled, ranges: [{ start, end }] }` for Weekly Hours (disabled day `ranges: []`, ranges sorted by start); Date-Specific Hours keep `{ date, start, end }`."
+  - "A Calendly Schedule with several non-overlapping intervals on a weekday loads as supported; overlapping weekday intervals, a date rule with several intervals or none, and every other case unsupported before remain unsupported and are never overwritten."
+  - "View mode shows every range of each weekday in start-time order, and the Date-Specific Hours replacement wording lists all of that weekday's ranges."
+  - "Edit mode shows every range with editable start and end times; saving writes all ranges as intervals of the weekday's Calendly rule (sorted), shows \"Working hours saved.\", returns to view mode with the saved ranges, and a reload shows the same."
+  - "A range with a missing time, a time not in 15-minute steps, an end not after its start, or an overlap with another range on the same weekday is flagged on that range and blocks Save; touching ranges are allowed. The SchedulingService answers the same problems with 422 problem+json field errors per range."
+  - "Single-range weekdays, Date-Specific Hours, Cancel, success messages, the load-error (with Retry) and unsupported-schedule messages behave as before."
+  - "Unit, Api, Infrastructure integration, component and Playwright tests listed in the instructions exist and pass; the Playwright test asserts the PATCH body carries both intervals."
+  - "Root `README.md`, `manage-availability-ui/README.md` and `.enki/docs/domain.md` describe Weekly Hours as one or more time ranges per weekday and the narrowed unsupported rule."
+  - "`dotnet test` for the solution and `npm test`, `npm run lint`, `npm run build` and `npm run test:e2e` in `manage-availability-ui/` pass; no save is made against a real Calendly account."
+
+references:
+  - path: .enki/initiatives/clinician-multiple-ranges/initiative.yml
+    summary: Brief, acceptance and constraints, including the weekdays-only scope and the touching-allowed overlap rule.
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/integration-design.md
+    summary: D3 contract and Calendly rule mapping (PATCH replaces the whole rule set), D6 time zone.
+  - path: SchedulingService/SchedulingService.Infrastructure/Calendly/CalendlyScheduleTranslator.cs
+    summary: The single place deciding whether a schedule is supported; today rejects more than one interval per rule.
+  - path: SchedulingService/SchedulingService.Infrastructure/Calendly/ScheduleRuleBuilder.cs
+    summary: Builds the wday and date rules sent to Calendly; one interval per rule today.
+  - path: SchedulingService/SchedulingService/Endpoints/SaveAvailabilityRequest.cs
+    summary: PUT payload validation and field errors to extend per range.
+  - path: manage-availability-ui/README.md
+    summary: Availability screen structure (AvailabilityScreen, AvailabilityReadOnly, AvailabilityEditor, WeeklyHours), client and test files.
+  - path: .enki/initiatives/clinician-availability-integration/tasks/009-single-availability-screen.yml
+    summary: Outputs locate the single screen, its tests and the Playwright specs that must keep passing.
+outputs:
+  - path: SchedulingService/SchedulingService.Domain/Entities/WeeklyHoursDay.cs
+    summary: "WeeklyHoursDay now holds a sorted list of HoursRange (`Ranges`, empty = unavailable) and rejects overlaps (touching allowed) with InvalidAvailabilityException. Helpers `Off`, `Single` and `Overlap(a, b)`; value equality over day and ranges."
+  - path: SchedulingService/SchedulingService.Infrastructure/Calendly/CalendlyScheduleTranslator.cs
+    summary: Still the single place deciding support. A wday rule with several valid intervals is supported (sorted); overlapping weekday intervals, date rules with several or no intervals and every earlier unsupported case still throw UnsupportedScheduleException.
+  - path: SchedulingService/SchedulingService.Infrastructure/Calendly/ScheduleRuleBuilder.cs
+    summary: Sends every range of a day as a sorted interval of its wday rule; a disabled day has empty intervals.
+  - path: SchedulingService/SchedulingService/Endpoints/SaveAvailabilityRequest.cs
+    summary: "New request shape `{ day, enabled, ranges: [{ start, end }] }` and per-range 422 field errors (`weeklyHours[i].ranges[j].start|end`, `weeklyHours[i].ranges` for an enabled day with no ranges). An overlap is reported on the later range's `.start` and names the range it overlaps. Ranges of a disabled day are ignored."
+  - path: SchedulingService/SchedulingService/Endpoints/AvailabilityEndpoints.cs
+    summary: GET response uses `ranges` per weekday (`[]` when disabled); the suggested 09:00-17:00 for disabled days moved to the UI.
+  - path: manage-availability-ui/src/availability/types.ts
+    summary: "`TimeRange` and `WeeklyHoursDay { day, enabled, ranges }`."
+  - path: manage-availability-ui/src/availability/weeklyHoursRules.ts
+    summary: "Per-range validation (missing time, 15-minute steps, end after start) and overlap detection within a day (`rangesOverlap`); `WeeklyHoursErrors` is per day, one entry per range; `DEFAULT_RANGE` for a day turned on. Both overlapping ranges are flagged."
+  - path: manage-availability-ui/src/availability/WeeklyHours.tsx
+    summary: One start/end input pair per range with its own error; names stay 'Monday start time' for one range and become 'Monday range 2 start time' for several.
+  - path: manage-availability-ui/src/availability/AvailabilityEditor.tsx
+    summary: "Reducer edits a range by index; turning on a day with no range gives 09:00-17:00; a disabled day keeps its draft ranges but is sent with `ranges: []`; enabled days' ranges are sent sorted by start."
+  - path: manage-availability-ui/src/availability/AvailabilityReadOnly.tsx
+    summary: Lists each weekday's ranges in start order and all of the replaced weekday's ranges in the Date-Specific Hours wording (`formatRanges` and `sortRanges` in viewAvailabilityDates.ts).
+  - path: manage-availability-ui/src/availability/weeklyHoursRules.test.ts
+    summary: Unit tests for range overlap and per-range validation.
+  - path: SchedulingService/Infrastructure.IntegrationTests/SaveAvailabilityTests.cs
+    summary: Asserts the exact PATCH body with two intervals on one weekday, that a schedule with two weekday intervals is saved, and that overlapping weekday intervals or a two-interval date rule send no PATCH.
+  - path: manage-availability-ui/e2e/saveAvailability.spec.ts
+    summary: Playwright scenarios for two ranges on Monday (view, change one, save, PATCH carries both intervals, reload shows both) and for an overlapping edit flagged with Save blocked; the unsupported scenarios now use overlapping weekday intervals or a two-interval date rule (also in manageAvailability.spec.ts and viewAvailability.spec.ts).
+  - path: README.md
+    summary: Contract shape with `ranges`, the touching-allowed overlap rule, per-range 422 fields and the narrowed unsupported-schedule rule.
+  - path: manage-availability-ui/README.md
+    summary: Several ranges per weekday in view and edit mode, naming of range inputs, and the narrowed unsupported rule.
+  - path: .enki/docs/domain.md
+    summary: Weekly Hours is one or more Time Ranges per weekday; new term Time Range.

@@ -4,10 +4,10 @@ import {
   dayOf,
   effectiveDay,
   formatDay,
-  formatRange,
   parseYmd,
   toYmd,
 } from './viewAvailabilityDates'
+import { formatRange, formatRanges, sortRanges } from './timeRange'
 import { DAY_LABELS } from './weeklyHoursRules'
 
 /**
@@ -33,7 +33,11 @@ export function AvailabilityReadOnly({ availability }: { availability: Availabil
             <li key={d.day} className="read-only-row">
               <span className="day-name">{DAY_LABELS[d.day]}</span>
               {d.enabled ? (
-                <span>{formatRange(d.start, d.end)}</span>
+                <span className="range-list">
+                  {sortRanges(d.ranges).map((r) => (
+                    <span key={`${r.start}-${r.end}`}>{formatRange(r.start, r.end)}</span>
+                  ))}
+                </span>
               ) : (
                 <span className="unavailable">Unavailable</span>
               )}
@@ -71,7 +75,7 @@ function DateSpecificList({ availability, todayYmd }: { availability: Availabili
             <span>{formatRange(e.start, e.end)}</span>
             <span className="override-note">
               Replaces your {DAY_LABELS[dayOf(date)]} weekly hours
-              {weekly ? ` (${formatRange(weekly.start, weekly.end)})` : ' (unavailable)'} on this date.
+              {weekly.length > 0 ? ` (${formatRanges(weekly)})` : ' (unavailable)'} on this date.
             </span>
           </li>
         )

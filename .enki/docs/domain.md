@@ -12,7 +12,10 @@ A person who conducts meetings and whose availability is managed.
 The edit mode of the availability screen, in which a Clinician changes their Weekly Hours and Date-Specific Hours in place, then saves or cancels; Cancel discards unsaved changes.
 
 **Weekly Hours**:
-A Clinician's recurring availability for each day of the week, Monday to Sunday; a day is either unavailable or available between a start and an end time.
+A Clinician's recurring availability for each day of the week, Monday to Sunday; a day is either unavailable or available during one or more Time Ranges.
+
+**Time Range**:
+One start and end time within a day, during which a Clinician is available; the Time Ranges of one weekday do not overlap, though one may end exactly when the next starts.
 
 **Date-Specific Hours**:
 Availability for one particular calendar date that overrides the Weekly Hours for that date.

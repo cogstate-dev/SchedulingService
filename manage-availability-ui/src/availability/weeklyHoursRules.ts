@@ -1,6 +1,11 @@
-import type { TimeOfDay, WeeklyHoursDay } from './types'
+import type { TimeOfDay, TimeRange, WeeklyHoursDay } from './types'
+import { formatRange, validateTimeRange } from './timeRange'
 
-export type WeeklyHoursErrors = Partial<Record<WeeklyHoursDay['day'], string>>
+/**
+ * Errors per enabled day, one entry per range in the day's order (`undefined`
+ * for a range with no problem). A day appears only when it has an error.
+ */
+export type WeeklyHoursErrors = Partial<Record<WeeklyHoursDay['day'], Array<string | undefined>>>
 
 export const DAY_LABELS: Record<WeeklyHoursDay['day'], string> = {
   monday: 'Monday',
@@ -12,32 +17,48 @@ export const DAY_LABELS: Record<WeeklyHoursDay['day'], string> = {
   sunday: 'Sunday',
 }
 
-/** Times are edited in steps of this many minutes, like Calendly. */
-export const TIME_STEP_MINUTES = 15
+/** The latest time a new range may end. */
+const LAST_END_MINUTES = 23 * 60 + 45
 
-/** "HH:mm" strings of the same shape compare correctly as text. */
-export function isEndAfterStart(start: TimeOfDay, end: TimeOfDay): boolean {
-  return end > start
+const toMinutes = (time: TimeOfDay) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
+const toTime = (minutes: number): TimeOfDay =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+
+/**
+ * The range added to a day: one hour long, starting one hour after the day's
+ * latest range ends. When that would end after 23:45 (or no range has a usable
+ * end time), the times are left empty so validation flags the new range.
+ */
+export function nextRange(ranges: TimeRange[]): TimeRange {
+  const ends = ranges.filter((r) => /^\d{2}:\d{2}$/.test(r.end)).map((r) => toMinutes(r.end))
+  if (ends.length === 0) return { start: '', end: '' }
+  const start = Math.max(...ends) + 60
+  const end = start + 60
+  if (end > LAST_END_MINUTES) return { start: '', end: '' }
+  return { start: toTime(start), end: toTime(end) }
 }
 
-/** True for a well-formed "HH:mm" whose minutes fall on the 15-minute grid. */
-export function isOnTimeStep(time: TimeOfDay): boolean {
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time)
-  return match !== null && Number(match[2]) % TIME_STEP_MINUTES === 0
+/** Two ranges overlap when one starts before the other ends; ranges that only touch do not. */
+export function rangesOverlap(a: TimeRange, b: TimeRange): boolean {
+  return a.start < b.end && b.start < a.end
 }
 
-/** Only enabled days are validated; a disabled day is simply unavailable. */
+/**
+ * Only enabled days are validated; a disabled day is simply unavailable. Each
+ * range is checked on its own first; then every valid range that overlaps
+ * another valid range of the same day is flagged, so both ranges show the problem.
+ */
 export function validateWeeklyHours(days: WeeklyHoursDay[]): WeeklyHoursErrors {
   const errors: WeeklyHoursErrors = {}
   for (const d of days) {
     if (!d.enabled) continue
-    if (!d.start || !d.end) {
-      errors[d.day] = 'Enter a start and an end time.'
-    } else if (!isOnTimeStep(d.start) || !isOnTimeStep(d.end)) {
-      errors[d.day] = 'Times must be in 15-minute steps (for example 09:00, 09:15).'
-    } else if (!isEndAfterStart(d.start, d.end)) {
-      errors[d.day] = 'End time must be after start time.'
-    }
+    const own = d.ranges.map(validateTimeRange)
+    const perRange = own.map((error, i) => {
+      if (error) return error
+      const other = d.ranges.find((r, j) => j !== i && !own[j] && rangesOverlap(d.ranges[i], r))
+      return other ? `Overlaps the ${formatRange(other.start, other.end)} range.` : undefined
+    })
+    if (perRange.some(Boolean)) errors[d.day] = perRange
   }
   return errors
 }

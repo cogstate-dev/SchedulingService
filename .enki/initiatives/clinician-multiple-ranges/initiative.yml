@@ -1,0 +1,87 @@
+# yaml-language-server: $schema: ../../schemas/initiative.schema.yml
+
+slug: "clinician-multiple-ranges"
+title: "Clinician Multiple Ranges for Calendly"
+status: completed
+
+brief:
+  problem: >-
+    The CTOP Setup Application lets a clinician set only one time range per weekday. A Calendly schedule that has more than one range in a day is treated as unsupported: the application does not show it and will not change it. A clinician therefore cannot set or see more than one time range for the same weekday. The clinician needs to add, edit and remove multiple time ranges per weekday, saved to Calendly through the SchedulingService and shown correctly after reload, with invalid or overlapping ranges prevented, while the existing availability screen and Weekly Hours save keep working.
+  goal: >-
+    A Clinician sees, adds, edits and removes several time ranges for any
+    weekday on the availability screen. A Calendly Schedule with several
+    ranges on a weekday is no longer unsupported: its ranges are shown, saved
+    to Calendly through the SchedulingService, and shown again after a reload.
+  acceptance:
+    - >-
+      A Calendly Schedule with several intervals on a weekday loads and is
+      supported. View mode shows every time range of that day in start-time
+      order, including in the Date-Specific Hours "Replaces your … weekly
+      hours …" wording.
+    - >-
+      In edit mode a Clinician can add a time range to an available weekday,
+      change each range's start and end, and remove a range; the last
+      remaining range of a day cannot be removed (the day is turned off with
+      its toggle). Save writes every range as an interval of that weekday's
+      Calendly rule, shows "Working hours saved.", returns to view mode with
+      the saved ranges, and a reload shows the same.
+    - >-
+      Invalid time ranges (missing time, not in 15-minute steps, end not after
+      start) and ranges that overlap another range on the same weekday are
+      flagged on the offending range and block Save; ranges that only touch
+      (one ends when the next starts) are allowed. The SchedulingService
+      rejects the same with 422 problem+json field errors.
+    - >-
+      Existing behavior keeps working: one availability screen, read-only by
+      default, with "Edit availability", Save and Cancel (Cancel discards
+      edits; Save shows the existing success message and returns to view
+      mode); a weekday with a single start and end time saves to Calendly
+      with "Working hours saved." and is shown after reload; Date-Specific
+      Hours, the load-error (with Retry) and unsupported-schedule messages
+      are unchanged.
+    - >-
+      The behavior is tested end to end against the SchedulingService with a
+      stubbed Calendly, and the READMEs and `.enki/docs/domain.md` describe
+      Weekly Hours as one or more time ranges per weekday.
+  constraints:
+    - >-
+      Weekdays only: Date-Specific Hours keep one range per date. A Calendly
+      date rule with several intervals, or with none, stays unsupported and is
+      never shown or overwritten; so does any other schedule the application
+      cannot represent (for example overlapping intervals on a weekday).
+    - >-
+      Calendly holds the master copy of availability (decision 0001); the
+      SchedulingService stores none. The schedule's time zone is kept
+      unchanged.
+    - >-
+      The `GET`/`PUT /api/availability` contract and the UI's
+      `AvailabilityClient` types change together; the CTOP Setup Application
+      is the only client, so no versioning is needed.
+    - >-
+      No limit on the number of time ranges per weekday beyond what fits in
+      a day.
+    - >-
+      No Save is made against a real Calendly account until the admin-token
+      probe result is recorded (decision 0003).
+    - >-
+      Out of scope: a Calendly-style 15-minute dropdown, Clinician identity
+      and own-data enforcement, and several ranges per Date-Specific Hours
+      date.
+
+references:
+  - path: .enki/initiatives/clinician-availability-integration/initiative.yml
+    summary: Completed Initiative whose acceptance 1 (single availability screen) and 4 (Weekly Hours saved to Calendly) must keep working.
+  - path: .enki/initiatives/clinician-availability-integration/artifacts/integration-design.md
+    summary: API contract (D3), Calendly rule mapping and PATCH full-replace semantics, time zone (D6), test boundary (D8).
+  - path: .enki/docs/decisions/0003-clinician-identity-and-mapping-open-for-poc.md
+    summary: Configured Clinician for the POC and the gate on saving to a real Calendly account.
+  - path: manage-availability-ui/README.md
+    summary: Structure of the CTOP Setup Application availability screen, client and tests.
+  - path: README.md
+    summary: SchedulingService API, problem responses and the unsupported-schedule rule.
+
+artifacts:
+  - path: "./artifacts/architectural-review-01.yml"
+    summary: Architectural review of Tasks 001-002 with two findings, the weekday overlap invariant re-implemented by Domain callers and UI Time Range rules without one owner.
+  - path: "./artifacts/architectural-review-02.yml"
+    summary: Architectural review of Tasks 001-005 with no confirmed findings and one item to verify, the weekday overlap policy duplicated across the Domain and the UI.

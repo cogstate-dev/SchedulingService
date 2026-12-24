@@ -78,9 +78,21 @@ public sealed class CalendlyClientTests : IDisposable
     [Fact]
     public async Task An_unrepresentable_schedule_is_reported_as_unsupported()
     {
-        _stub.ReturnSchedules(Schedule(true, "UTC", Wday("monday", ("09:00", "12:00"), ("13:00", "17:00"))));
+        _stub.ReturnSchedules(Schedule(true, "UTC", Wday("monday", ("09:00", "13:00"), ("12:00", "17:00"))));
 
         await Assert.ThrowsAsync<UnsupportedScheduleException>(Load);
+    }
+
+    [Fact]
+    public async Task A_weekday_with_several_intervals_is_loaded_as_several_ranges()
+    {
+        _stub.ReturnSchedules(Schedule(true, "UTC", Wday("monday", ("13:00", "17:00"), ("09:00", "12:00"))));
+
+        var availability = await Load();
+
+        Assert.Equal(
+            [new TimeOnly(9, 0), new TimeOnly(13, 0)],
+            availability.WeeklyHours[0].Ranges.Select(r => r.Start));
     }
 
     [Theory]

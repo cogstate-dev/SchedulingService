@@ -13,11 +13,21 @@ export type Day = (typeof DAYS)[number]
 /** Time of day as 24-hour "HH:mm". An empty string means "not entered". */
 export type TimeOfDay = string
 
+/** One time range within a day: a start and an end time. */
+export interface TimeRange {
+  start: TimeOfDay
+  end: TimeOfDay
+}
+
+/**
+ * Weekly Hours for one weekday. A disabled day has `ranges: []`; an enabled day
+ * has one or more ranges, sorted by start time and not overlapping (ranges that
+ * only touch are allowed).
+ */
 export interface WeeklyHoursDay {
   day: Day
   enabled: boolean
-  start: TimeOfDay
-  end: TimeOfDay
+  ranges: TimeRange[]
 }
 
 /** Hours for one calendar date ("YYYY-MM-DD"), overriding the weekly hours. */

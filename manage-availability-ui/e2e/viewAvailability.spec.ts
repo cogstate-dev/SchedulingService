@@ -103,7 +103,7 @@ test('says an unsupported schedule is managed in Calendly, with no hours section
   await arrangeSchedules(
     schedule(true, 'UTC', [
       ...officeWeek().filter((r) => !(r.type === 'wday' && r.wday === 'tuesday')),
-      wday('tuesday', hours('09:00', '12:00'), hours('13:00', '17:00')),
+      wday('tuesday', hours('09:00', '13:00'), hours('12:00', '17:00')),
     ]),
   )
 
@@ -113,4 +113,32 @@ test('says an unsupported schedule is managed in Calendly, with no hours section
   await expect(page.getByText('Availability could not be loaded.')).toHaveCount(0)
   await expect(section(page, 'Weekly hours')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Edit availability' })).toHaveCount(0)
+})
+
+test('shows every time range of a weekday in start-time order, and lists them in the replacement wording', async ({ page }) => {
+  const nextMonday = [1, 2, 3, 4, 5, 6, 7]
+    .map((days) => utcDate(days))
+    .find((date) => new Date(`${date}T00:00:00Z`).getUTCDay() === 1)!
+  await arrangeSchedules(
+    schedule(true, 'UTC', [
+      ...officeWeek().filter((r) => !(r.type === 'wday')),
+      wday('sunday'),
+      wday('monday', hours('13:00', '17:00'), hours('09:00', '12:00')),
+      wday('tuesday', hours('09:00', '17:00')),
+      wday('wednesday', hours('09:00', '17:00')),
+      wday('thursday', hours('09:00', '17:00')),
+      wday('friday', hours('09:00', '17:00')),
+      wday('saturday'),
+      dateRule(nextMonday, hours('10:00', '11:00')),
+    ]),
+  )
+
+  await page.goto('/')
+
+  const monday = section(page, 'Weekly hours').getByRole('listitem').nth(0)
+  await expect(monday.locator('.range-list > span')).toHaveText([/^9:00\sAM\s–\s12:00\sPM$/, /^1:00\sPM\s–\s5:00\sPM$/])
+  await expect(page.getByRole('button', { name: 'Edit availability' })).toBeVisible()
+  await expect(section(page, 'Date-Specific Hours')).toHaveText(
+    /Replaces your Monday weekly hours \(9:00\sAM\s–\s12:00\sPM, 1:00\sPM\s–\s5:00\sPM\) on this date\./,
+  )
 })

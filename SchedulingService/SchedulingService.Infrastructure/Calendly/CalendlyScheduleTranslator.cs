@@ -23,7 +23,7 @@ public static class CalendlyScheduleTranslator
             throw new UnsupportedScheduleException("the schedule has no time zone.");
         }
 
-        var weekly = new Dictionary<Weekday, HoursRange?>();
+        var weekly = new Dictionary<Weekday, List<HoursRange>>();
         var dates = new Dictionary<DateOnly, HoursRange>();
 
         foreach (var rule in schedule.Rules)
@@ -33,7 +33,7 @@ public static class CalendlyScheduleTranslator
                 case "wday":
                     // A stray "date" on a wday rule is a documented Calendly doc error; ignore it.
                     var day = ParseWeekday(rule.Wday);
-                    if (!weekly.TryAdd(day, SingleRange(rule, $"{day}")))
+                    if (!weekly.TryAdd(day, Ranges(rule, $"{day}")))
                     {
                         throw new UnsupportedScheduleException($"{day} has more than one rule.");
                     }
@@ -62,31 +62,47 @@ public static class CalendlyScheduleTranslator
 
         // A weekday with no rule (Calendly requires one per day) is shown as unavailable.
         var week = Enum.GetValues<Weekday>()
-            .Select(d => new WeeklyHoursDay(d, weekly.GetValueOrDefault(d)));
+            .Select(d => CreateDay(d, weekly.GetValueOrDefault(d) ?? []));
         var entries = dates.Select(kv => new DateSpecificHoursEntry(kv.Key, kv.Value));
         return new Availability(schedule.TimeZone, week, entries);
     }
 
-    /// <summary>The rule's only interval, or null when it has none; more than one is unsupported.</summary>
-    private static HoursRange? SingleRange(CalendlyRule rule, string where)
-    {
-        switch (rule.Intervals.Count)
-        {
-            case 0:
-                return null;
-            case 1:
-                var interval = rule.Intervals[0];
-                if (!TimeOnly.TryParseExact(interval.From, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
-                    || !TimeOnly.TryParseExact(interval.To, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var to)
-                    || from >= to)
-                {
-                    throw new UnsupportedScheduleException($"{where} has an interval ({interval.From}-{interval.To}) this screen cannot show.");
-                }
+    /// <summary>A weekday rule's intervals as time ranges; an unreadable interval is unsupported.</summary>
+    private static List<HoursRange> Ranges(CalendlyRule rule, string where) =>
+        rule.Intervals.Select(i => ParseInterval(i, where)).ToList();
 
-                return new HoursRange(from, to);
-            default:
-                throw new UnsupportedScheduleException($"{where} has more than one interval.");
+    /// <summary>
+    /// A weekday with several intervals is supported, but intervals that overlap are not (they could not be
+    /// shown without changing what Calendly holds); intervals that only touch are fine.
+    /// </summary>
+    private static WeeklyHoursDay CreateDay(Weekday day, List<HoursRange> ranges)
+    {
+        if (WeeklyHoursDay.FindOverlaps(ranges).Count > 0)
+        {
+            throw new UnsupportedScheduleException($"{day} has overlapping intervals.");
         }
+
+        return new WeeklyHoursDay(day, ranges);
+    }
+
+    /// <summary>A date rule's only interval, or null when it has none; more than one is unsupported.</summary>
+    private static HoursRange? SingleRange(CalendlyRule rule, string where) => rule.Intervals.Count switch
+    {
+        0 => null,
+        1 => ParseInterval(rule.Intervals[0], where),
+        _ => throw new UnsupportedScheduleException($"{where} has more than one interval."),
+    };
+
+    private static HoursRange ParseInterval(CalendlyInterval interval, string where)
+    {
+        if (!TimeOnly.TryParseExact(interval.From, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var from)
+            || !TimeOnly.TryParseExact(interval.To, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var to)
+            || from >= to)
+        {
+            throw new UnsupportedScheduleException($"{where} has an interval ({interval.From}-{interval.To}) this screen cannot show.");
+        }
+
+        return new HoursRange(from, to);
     }
 
     private static Weekday ParseWeekday(string? wday) => wday switch

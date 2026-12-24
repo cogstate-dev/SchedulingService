@@ -1,5 +1,5 @@
 import type { DateSpecificHoursEntry } from './types'
-import { isEndAfterStart, isOnTimeStep } from './weeklyHoursRules'
+import { validateTimeRange } from './timeRange'
 
 /** An entry being edited. The id is local to the form and never sent to the client. */
 export interface DateSpecificHoursDraft extends DateSpecificHoursEntry {
@@ -12,9 +12,6 @@ export interface DateSpecificHoursError {
 }
 
 export type DateSpecificHoursErrors = Record<string, DateSpecificHoursError>
-
-export const DEFAULT_START = '09:00'
-export const DEFAULT_END = '17:00'
 
 const WEEKDAY_NAMES = [
   'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
@@ -60,13 +57,8 @@ export function validateDateSpecificHours(
     } else if ((counts.get(e.date) ?? 0) > 1) {
       error.date = 'This date already has hours. Use one entry per date.'
     }
-    if (!e.start || !e.end) {
-      error.times = 'Enter a start and an end time.'
-    } else if (!isOnTimeStep(e.start) || !isOnTimeStep(e.end)) {
-      error.times = 'Times must be in 15-minute steps (for example 09:00, 09:15).'
-    } else if (!isEndAfterStart(e.start, e.end)) {
-      error.times = 'End time must be after start time.'
-    }
+    const times = validateTimeRange({ start: e.start, end: e.end })
+    if (times) error.times = times
     if (error.date || error.times) errors[e.id] = error
   }
   return errors

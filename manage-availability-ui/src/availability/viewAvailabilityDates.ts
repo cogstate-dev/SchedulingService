@@ -1,5 +1,6 @@
 import { DAYS } from './types'
-import type { Availability, DateSpecificHoursEntry, TimeOfDay } from './types'
+import { sortRanges } from './timeRange'
+import type { Availability, DateSpecificHoursEntry, TimeRange } from './types'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -17,17 +18,6 @@ export function parseYmd(date: string): Date {
   return new Date(y, m - 1, d)
 }
 
-/** "14:30" as "2:30 PM". */
-export function formatTime(time: TimeOfDay): string {
-  const [h, m] = time.split(':').map(Number)
-  return new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(
-    new Date(2000, 0, 1, h, m),
-  )
-}
-
-export const formatRange = (start: TimeOfDay, end: TimeOfDay) =>
-  `${formatTime(start)} – ${formatTime(end)}`
-
 /** "Wed, Dec 23". */
 export function formatDay(d: Date): string {
   return new Intl.DateTimeFormat('en-US', {
@@ -39,12 +29,12 @@ export function formatDay(d: Date): string {
 
 export interface EffectiveDay {
   date: Date
-  /** The hours that apply on this date, or null when unavailable. */
-  hours: { start: TimeOfDay; end: TimeOfDay } | null
+  /** The hours that apply on this date, in start order; empty when unavailable. */
+  hours: TimeRange[]
   /** Set when a Date-Specific Hours entry replaces the Weekly Hours of this date. */
   override?: DateSpecificHoursEntry
-  /** The Weekly Hours the date would otherwise have, or null when that weekday is unavailable. */
-  weekly: { start: TimeOfDay; end: TimeOfDay } | null
+  /** The Weekly Hours the date would otherwise have, in start order; empty when that weekday is unavailable. */
+  weekly: TimeRange[]
 }
 
 /**
@@ -53,12 +43,12 @@ export interface EffectiveDay {
  */
 export function effectiveDay(a: Availability, date: Date): EffectiveDay {
   const w = a.weeklyHours.find((d) => d.day === dayOf(date))
-  const weekly = w?.enabled ? { start: w.start, end: w.end } : null
+  const weekly = w?.enabled ? sortRanges(w.ranges) : []
   const override = a.dateSpecificHours.find((e) => e.date === toYmd(date))
   return {
     date,
     weekly,
     override,
-    hours: override ? { start: override.start, end: override.end } : weekly,
+    hours: override ? [{ start: override.start, end: override.end }] : weekly,
   }
 }

@@ -1,16 +1,15 @@
 import { useMemo, useReducer, useState } from 'react'
 import { useAvailabilityClient } from './clientContext'
 import type { Availability, Day, TimeOfDay } from './types'
+import { DEFAULT_RANGE, sortRanges } from './timeRange'
 import { DateSpecificHours } from './DateSpecificHours'
 import {
-  DEFAULT_END,
-  DEFAULT_START,
   sortByDate,
   validateDateSpecificHours,
 } from './dateSpecificHoursRules'
 import type { DateSpecificHoursDraft } from './dateSpecificHoursRules'
 import { WeeklyHours } from './WeeklyHours'
-import { validateWeeklyHours } from './weeklyHoursRules'
+import { nextRange, validateWeeklyHours } from './weeklyHoursRules'
 import './ManageAvailability.css'
 
 /** Form state: the availability with local ids on its date-specific entries. */
@@ -28,10 +27,18 @@ function toDraft(availability: Availability): Draft {
   }
 }
 
-/** The payload for the client: sorted by date, without local ids. */
+/**
+ * The payload for the client: date entries sorted by date without local ids, and
+ * each enabled day's ranges sorted by start. A disabled day has no ranges, even
+ * if it keeps some in the draft so turning it back on restores them.
+ */
 function toAvailability(draft: Draft): Availability {
   return {
     ...draft,
+    weeklyHours: draft.weeklyHours.map((d) => ({
+      ...d,
+      ranges: d.enabled ? sortRanges(d.ranges).map(({ start, end }) => ({ start, end })) : [],
+    })),
     dateSpecificHours: sortByDate(draft.dateSpecificHours).map(({ date, start, end }) => ({
       date,
       start,
@@ -45,7 +52,9 @@ type Action =
   | { type: 'change-date'; id: string; field: 'date' | 'start' | 'end'; value: string }
   | { type: 'remove-date'; id: string }
   | { type: 'toggle'; day: Day; enabled: boolean }
-  | { type: 'time'; day: Day; field: 'start' | 'end'; value: TimeOfDay }
+  | { type: 'time'; day: Day; rangeIndex: number; field: 'start' | 'end'; value: TimeOfDay }
+  | { type: 'add-range'; day: Day }
+  | { type: 'remove-range'; day: Day; rangeIndex: number }
 
 function reducer(state: Draft, action: Action): Draft {
   if (action.type === 'add-date') {
@@ -53,7 +62,7 @@ function reducer(state: Draft, action: Action): Draft {
       ...state,
       dateSpecificHours: [
         ...state.dateSpecificHours,
-        { id: newEntryId(), date: '', start: DEFAULT_START, end: DEFAULT_END },
+        { id: newEntryId(), date: '', ...DEFAULT_RANGE },
       ],
     }
   }
@@ -75,9 +84,25 @@ function reducer(state: Draft, action: Action): Draft {
     ...state,
     weeklyHours: state.weeklyHours.map((d) => {
       if (d.day !== action.day) return d
-      return action.type === 'toggle'
-        ? { ...d, enabled: action.enabled }
-        : { ...d, [action.field]: action.value }
+      if (action.type === 'toggle') {
+        // A day that has no range yet starts from the usual working day.
+        const ranges = action.enabled && d.ranges.length === 0 ? [{ ...DEFAULT_RANGE }] : d.ranges
+        return { ...d, enabled: action.enabled, ranges }
+      }
+      if (action.type === 'add-range') {
+        return { ...d, ranges: [...d.ranges, nextRange(d.ranges)] }
+      }
+      if (action.type === 'remove-range') {
+        // A day's only range is never removed; the day is turned off instead.
+        if (d.ranges.length <= 1) return d
+        return { ...d, ranges: d.ranges.filter((_, i) => i !== action.rangeIndex) }
+      }
+      return {
+        ...d,
+        ranges: d.ranges.map((r, i) =>
+          i === action.rangeIndex ? { ...r, [action.field]: action.value } : r,
+        ),
+      }
     }),
   }
 }
@@ -157,7 +182,11 @@ export function AvailabilityEditor({ initial, onSaved, onCancel }: Props) {
         errors={errors}
         disabled={saving}
         onToggle={(day, enabled) => edit({ type: 'toggle', day, enabled })}
-        onTimeChange={(day, field, value) => edit({ type: 'time', day, field, value })}
+        onTimeChange={(day, rangeIndex, field, value) =>
+          edit({ type: 'time', day, rangeIndex, field, value })
+        }
+        onAddRange={(day) => edit({ type: 'add-range', day })}
+        onRemoveRange={(day, rangeIndex) => edit({ type: 'remove-range', day, rangeIndex })}
       />
       <DateSpecificHours
         entries={draft.dateSpecificHours}

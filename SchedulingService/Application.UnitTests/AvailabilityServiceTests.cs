@@ -10,7 +10,7 @@ public class AvailabilityServiceTests
 {
     private static Availability SampleAvailability() => new(
         "Europe/London",
-        Enum.GetValues<Weekday>().Select(d => new WeeklyHoursDay(d, null)),
+        Enum.GetValues<Weekday>().Select(d => WeeklyHoursDay.Off(d)),
         []);
 
     [Fact]

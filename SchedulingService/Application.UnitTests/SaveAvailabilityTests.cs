@@ -15,7 +15,7 @@ public class SaveAvailabilityTests
 
     private static Availability Requested(string timeZone, params DateOnly[] dates) => new(
         timeZone,
-        Enum.GetValues<Weekday>().Select(d => new WeeklyHoursDay(d, d <= Weekday.Friday ? Hours(9, 17) : null)),
+        Enum.GetValues<Weekday>().Select(d => d <= Weekday.Friday ? WeeklyHoursDay.Single(d, Hours(9, 17)) : WeeklyHoursDay.Off(d)),
         dates.Select(d => new DateSpecificHoursEntry(d, Hours(10, 12))));
 
     private static (AvailabilityService Service, FakeCalendlyClient Calendly, FakeClock Clock) Create(string scheduleZone = "America/Chicago")

@@ -1,0 +1,80 @@
+# yaml-language-server: $schema: ../../../schemas/architectural-review.schema.yml
+
+sequence: 2
+done_tasks: ["001", "002", "003", "004", "005"]
+outcome: needs-verification
+
+coverage:
+  - rule: MOD-01
+    disposition: pass
+    note: WeeklyHoursDay hides sorting, overlap detection and rejection behind its constructor and FindOverlaps. timeRange.ts hides step, order and format rules behind six functions.
+  - rule: MOD-02
+    disposition: pass
+    note: FindOverlaps and RangeConflict are public because SaveAvailabilityRequest needs overlap positions to build per-range 422 errors.
+  - rule: MOD-03
+    disposition: pass
+    note: The Domain owns range order and overlap on the service side. timeRange.ts owns range order, validation and formatting on the UI side.
+  - rule: MOD-04
+    disposition: pass
+    note: The WeeklyHoursDay constructor rejects every overlapping state. Callers that call FindOverlaps first do so to translate the failure, not to preserve the invariant.
+  - rule: MOD-05
+    disposition: pass
+  - rule: MOD-06
+    disposition: pass
+  - rule: DEP-01
+    disposition: pass
+  - rule: DEP-02
+    disposition: not-applicable
+    note: The Initiative code adds no volatile or substitutable dependency. The translator, builder and rule modules are static and pure.
+  - rule: DEP-03
+    disposition: pass
+    note: Domain imports no Application, Infrastructure or API code. timeRange.ts imports only types.ts.
+  - rule: DEP-04
+    disposition: pass
+  - rule: CHG-01
+    disposition: pass
+  - rule: CHG-02
+    disposition: pass
+    note: Adding ranges to the contract changed the Domain, translator, builder, request, response, UI types and editor. Each edit belongs to a distinct producer or consumer of the contract.
+  - rule: CHG-03
+    disposition: pass
+  - rule: CHG-04
+    disposition: needs-verification
+    verification_refs: [AV-001]
+  - rule: BND-01
+    disposition: pass
+  - rule: BND-02
+    disposition: pass
+    note: CalendlyScheduleTranslator and ScheduleRuleBuilder convert Calendly rules and intervals. No Calendly type passes beyond Infrastructure.
+  - rule: BND-03
+    disposition: pass
+  - rule: ABS-01
+    disposition: not-applicable
+    note: The Initiative code adds no interface, registry or configuration for variation.
+  - rule: ABS-02
+    disposition: pass
+  - rule: ABS-03
+    disposition: pass
+  - rule: TST-01
+    disposition: pass
+  - rule: TST-02
+    disposition: pass
+
+findings: []
+
+needs_verification:
+  - id: AV-001
+    title: Overlap policy exists in the Domain and in the UI
+    rules: [CHG-04]
+    evidence:
+      - path: SchedulingService/SchedulingService.Domain/Entities/WeeklyHoursDay.cs
+        symbol: WeeklyHoursDay.FindOverlaps, Overlap
+        observation: The Domain defines overlap as a.Start < b.End && b.Start < a.End and allows touching ranges.
+      - path: manage-availability-ui/src/availability/weeklyHoursRules.ts
+        symbol: rangesOverlap, validateWeeklyHours
+        observation: The UI repeats the same overlap test in TypeScript and flags the offending ranges.
+      - path: manage-availability-ui/src/availability/timeRange.ts
+        symbol: sortRanges
+        observation: The UI sorts ranges by start then end, as the Domain InOrder does.
+    uncertainty: The two implementations may be intended. The UI needs instant feedback and the service must stay authoritative. No shared source or contract test shows that both implementations agree on touching and nested ranges.
+    verification: Confirm that the duplication is a deliberate cross-process choice. Check whether one shared case table or end-to-end test pins both implementations to the same overlap, touching and ordering results.

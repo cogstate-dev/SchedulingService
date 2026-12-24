@@ -29,11 +29,16 @@ public sealed class AvailabilityEndpointTests : IDisposable
 
     public void Dispose() => _factory.Dispose();
 
+    private static HoursRange Range(string from, string to) => new(TimeOnly.Parse(from), TimeOnly.Parse(to));
+
     private static Availability Sample() => new(
         "America/New_York",
-        Enum.GetValues<Weekday>().Select(d => new WeeklyHoursDay(
-            d,
-            d <= Weekday.Friday ? new HoursRange(new TimeOnly(9, 0), new TimeOnly(17, 30)) : null)),
+        Enum.GetValues<Weekday>().Select(d => d switch
+        {
+            Weekday.Monday => new WeeklyHoursDay(d, [Range("09:00", "12:00"), Range("13:00", "17:30")]),
+            <= Weekday.Friday => WeeklyHoursDay.Single(d, Range("09:00", "17:30")),
+            _ => WeeklyHoursDay.Off(d),
+        }),
         [new DateSpecificHoursEntry(new DateOnly(2026, 12, 24), new HoursRange(new TimeOnly(10, 0), new TimeOnly(12, 0)))]);
 
     [Fact]
@@ -51,10 +56,16 @@ public sealed class AvailabilityEndpointTests : IDisposable
         Assert.Equal(7, week.GetArrayLength());
         Assert.Equal("monday", week[0].GetProperty("day").GetString());
         Assert.True(week[0].GetProperty("enabled").GetBoolean());
-        Assert.Equal("09:00", week[0].GetProperty("start").GetString());
-        Assert.Equal("17:30", week[0].GetProperty("end").GetString());
+        var monday = week[0].GetProperty("ranges");
+        Assert.Equal(2, monday.GetArrayLength());
+        Assert.Equal(("09:00", "12:00"), (monday[0].GetProperty("start").GetString(), monday[0].GetProperty("end").GetString()));
+        Assert.Equal(("13:00", "17:30"), (monday[1].GetProperty("start").GetString(), monday[1].GetProperty("end").GetString()));
+        Assert.False(week[0].TryGetProperty("start", out _));
+        var tuesday = Assert.Single(week[1].GetProperty("ranges").EnumerateArray());
+        Assert.Equal("09:00", tuesday.GetProperty("start").GetString());
         Assert.Equal("sunday", week[6].GetProperty("day").GetString());
         Assert.False(week[6].GetProperty("enabled").GetBoolean());
+        Assert.Equal(0, week[6].GetProperty("ranges").GetArrayLength());
         var date = Assert.Single(root.GetProperty("dateSpecificHours").EnumerateArray());
         Assert.Equal("2026-12-24", date.GetProperty("date").GetString());
         Assert.Equal("10:00", date.GetProperty("start").GetString());
@@ -260,7 +271,13 @@ public sealed class SaveAvailabilityEndpointTests : IDisposable
     private static readonly string[] Days = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
     private static object Week(Func<string, object>? day = null) =>
-        Days.Select(d => day?.Invoke(d) ?? new { day = d, enabled = d != "saturday" && d != "sunday", start = "09:00", end = "17:00" }).ToArray();
+        Days.Select(d => day?.Invoke(d) ?? new { day = d, enabled = d != "saturday" && d != "sunday", ranges = Ranges(("09:00", "17:00")) }).ToArray();
+
+    private static object[] Ranges(params (string Start, string End)[] ranges) =>
+        ranges.Select(r => (object)new { start = r.Start, end = r.End }).ToArray();
+
+    private static object Day(string day, params (string Start, string End)[] ranges) =>
+        new { day, enabled = ranges.Length > 0, ranges = Ranges(ranges) };
 
     private static StringContent Json(object body) =>
         new(JsonSerializer.Serialize(body), System.Text.Encoding.UTF8, "application/json");
@@ -291,11 +308,44 @@ public sealed class SaveAvailabilityEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task Several_ranges_on_a_day_are_written_sorted_and_touching_ranges_are_allowed()
+    {
+        var response = await Put(new
+        {
+            weeklyHours = Week(d => d == "monday"
+                ? Day(d, ("13:00", "17:00"), ("12:00", "13:00"), ("09:00", "12:00"))
+                : new { day = d, enabled = false, ranges = Array.Empty<object>() }),
+            dateSpecificHours = Array.Empty<object>(),
+        });
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        var monday = Assert.Single(_calendly.Written).Availability.WeeklyHours[0];
+        Assert.Equal(
+            [("09:00", "12:00"), ("12:00", "13:00"), ("13:00", "17:00")],
+            monday.Ranges.Select(r => (r.Start.ToString("HH:mm"), r.End.ToString("HH:mm"))));
+    }
+
+    [Fact]
+    public async Task The_error_for_an_overlap_names_the_range_it_overlaps()
+    {
+        var response = await Put(new
+        {
+            weeklyHours = Week(d => Day(d, ("09:00", "12:00"), ("11:00", "13:00"))),
+            dateSpecificHours = Array.Empty<object>(),
+        });
+
+        var problem = await Problem(response);
+        var message = problem.GetProperty("errors").GetProperty("weeklyHours[0].ranges[1].start")[0].GetString();
+        Assert.Contains("range 1", message);
+        Assert.Contains("09:00-12:00", message);
+    }
+
+    [Fact]
     public async Task A_disabled_day_needs_no_valid_times()
     {
         var response = await Put(new
         {
-            weeklyHours = Week(d => new { day = d, enabled = false, start = "", end = "" }),
+            weeklyHours = Week(d => new { day = d, enabled = false, ranges = Array.Empty<object>() }),
             dateSpecificHours = Array.Empty<object>(),
         });
 
@@ -318,10 +368,18 @@ public sealed class SaveAvailabilityEndpointTests : IDisposable
     public static TheoryData<string, object, string> InvalidPayloads() => new()
     {
         { "six days", new { weeklyHours = Week().As<object[]>().Take(6).ToArray(), dateSpecificHours = Array.Empty<object>() }, "weeklyHours" },
-        { "a repeated day", new { weeklyHours = Week(d => new { day = "monday", enabled = true, start = "09:00", end = "17:00" }), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[1].day" },
-        { "an unknown day", new { weeklyHours = Week(d => new { day = d == "friday" ? "funday" : d, enabled = true, start = "09:00", end = "17:00" }), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[4].day" },
-        { "start not before end", new { weeklyHours = Week(d => new { day = d, enabled = true, start = "17:00", end = "09:00" }), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[0].end" },
-        { "an unreadable time", new { weeklyHours = Week(d => new { day = d, enabled = true, start = "9am", end = "17:00" }), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[0].start" },
+        { "a repeated day", new { weeklyHours = Week(d => Day("monday", ("09:00", "17:00"))), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[1].day" },
+        { "an unknown day", new { weeklyHours = Week(d => Day(d == "friday" ? "funday" : d, ("09:00", "17:00"))), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[4].day" },
+        { "start not before end", new { weeklyHours = Week(d => Day(d, ("17:00", "09:00"))), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[0].ranges[0].end" },
+        { "an unreadable time", new { weeklyHours = Week(d => Day(d, ("9am", "17:00"))), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[0].ranges[0].start" },
+        { "a bad time in the second range", new { weeklyHours = Week(d => Day(d, ("09:00", "12:00"), ("13:00", "5pm"))), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[0].ranges[1].end" },
+        { "second range ends before it starts", new { weeklyHours = Week(d => Day(d, ("09:00", "12:00"), ("15:00", "13:00"))), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[0].ranges[1].end" },
+        { "an enabled day with no ranges", new { weeklyHours = Week(d => new { day = d, enabled = true, ranges = Array.Empty<object>() }), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[0].ranges" },
+        { "an enabled day without a ranges list", new { weeklyHours = Week(d => new { day = d, enabled = true }), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[0].ranges" },
+        { "a null range", new { weeklyHours = Week(d => new { day = d, enabled = true, ranges = new object?[] { null } }), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[0].ranges[0]" },
+        { "overlapping ranges", new { weeklyHours = Week(d => Day(d, ("09:00", "12:00"), ("11:00", "13:00"))), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[0].ranges[1].start" },
+        { "a range inside another, listed first", new { weeklyHours = Week(d => Day(d, ("10:00", "11:00"), ("09:00", "17:00"))), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[0].ranges[0].start" },
+        { "identical ranges", new { weeklyHours = Week(d => Day(d, ("09:00", "12:00"), ("09:00", "12:00"))), dateSpecificHours = Array.Empty<object>() }, "weeklyHours[0].ranges[1].start" },
         { "a repeated date", new { weeklyHours = Week(), dateSpecificHours = new[] { new { date = "2026-12-24", start = "10:00", end = "11:00" }, new { date = "2026-12-24", start = "12:00", end = "13:00" } } }, "dateSpecificHours[1].date" },
         { "a date that is not a date", new { weeklyHours = Week(), dateSpecificHours = new[] { new { date = "2026-02-30", start = "10:00", end = "11:00" } } }, "dateSpecificHours[0].date" },
         { "date hours not in order", new { weeklyHours = Week(), dateSpecificHours = new[] { new { date = "2026-12-24", start = "12:00", end = "11:00" } } }, "dateSpecificHours[0].end" },

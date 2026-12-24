@@ -43,13 +43,20 @@ public sealed class SaveAvailabilityTests : IDisposable
 
     private static Availability Requested(string timeZone, params DateSpecificHoursEntry[] dates) => new(
         timeZone,
-        Enum.GetValues<Weekday>().Select(d => new WeeklyHoursDay(d, d switch
+        Enum.GetValues<Weekday>().Select(d => d switch
         {
-            Weekday.Monday or Weekday.Tuesday => Range("09:00", "17:00"),
-            Weekday.Sunday => Range("10:00", "12:30"),
-            _ => null,
-        })),
+            Weekday.Monday or Weekday.Tuesday => WeeklyHoursDay.Single(d, Range("09:00", "17:00")),
+            Weekday.Sunday => WeeklyHoursDay.Single(d, Range("10:00", "12:30")),
+            _ => WeeklyHoursDay.Off(d),
+        }),
         dates);
+
+    private static Availability RequestedWithTwoMondayRanges() => new(
+        "UTC",
+        Enum.GetValues<Weekday>().Select(d => d == Weekday.Monday
+            ? new WeeklyHoursDay(d, [Range("13:00", "17:00"), Range("09:00", "12:00")])
+            : WeeklyHoursDay.Off(d)),
+        []);
 
     private AvailabilityService Service(DateTimeOffset now) =>
         new(new FakeCurrentClinician(UserUri), _provider.GetRequiredService<ICalendlyClient>(), new FakeClock(now));
@@ -90,9 +97,65 @@ public sealed class SaveAvailabilityTests : IDisposable
     }
 
     [Fact]
-    public async Task Sends_no_patch_when_the_schedule_is_unsupported()
+    public async Task Patches_every_range_of_a_weekday_as_a_sorted_interval_of_its_rule()
+    {
+        _stub.ReturnSchedules(Schedule(true, "UTC", [.. OfficeWeek(), Date("2026-12-30", ("09:00", "10:00"))]));
+        _stub.RespondToUpdate(200, "{}");
+
+        await Save(RequestedWithTwoMondayRanges());
+
+        var update = Assert.Single(_stub.ScheduleUpdates());
+        const string expected = """
+            {"timezone":"UTC","rules":[
+              {"type":"wday","wday":"sunday","intervals":[]},
+              {"type":"wday","wday":"monday","intervals":[{"from":"09:00","to":"12:00"},{"from":"13:00","to":"17:00"}]},
+              {"type":"wday","wday":"tuesday","intervals":[]},
+              {"type":"wday","wday":"wednesday","intervals":[]},
+              {"type":"wday","wday":"thursday","intervals":[]},
+              {"type":"wday","wday":"friday","intervals":[]},
+              {"type":"wday","wday":"saturday","intervals":[]}
+            ]}
+            """;
+        Assert.Equal(Normalise(expected), Normalise(update.Body));
+    }
+
+    [Fact]
+    public async Task Patches_a_schedule_that_already_has_two_intervals_on_a_weekday()
     {
         _stub.ReturnSchedules(Schedule(true, "UTC", Wday("monday", ("09:00", "12:00"), ("13:00", "17:00"))));
+        _stub.RespondToUpdate(200, "{}");
+
+        await Save(RequestedWithTwoMondayRanges());
+
+        Assert.Single(_stub.ScheduleUpdates());
+    }
+
+    [Fact]
+    public async Task Sends_no_patch_when_weekday_intervals_overlap()
+    {
+        _stub.ReturnSchedules(Schedule(true, "UTC", Wday("monday", ("09:00", "13:00"), ("12:00", "17:00"))));
+        _stub.RespondToUpdate(200, "{}");
+
+        await Assert.ThrowsAsync<UnsupportedScheduleException>(() => Save(Requested("UTC")));
+
+        Assert.Empty(_stub.ScheduleUpdates());
+    }
+
+    [Fact]
+    public async Task Sends_no_patch_when_a_date_rule_has_two_intervals()
+    {
+        _stub.ReturnSchedules(Schedule(true, "UTC", [.. OfficeWeek(), Date("2026-12-22", ("09:00", "10:00"), ("11:00", "12:00"))]));
+        _stub.RespondToUpdate(200, "{}");
+
+        await Assert.ThrowsAsync<UnsupportedScheduleException>(() => Save(Requested("UTC")));
+
+        Assert.Empty(_stub.ScheduleUpdates());
+    }
+
+    [Fact]
+    public async Task Sends_no_patch_when_the_schedule_is_unsupported()
+    {
+        _stub.ReturnSchedules(Schedule(true, "UTC", Wday("monday", ("09:00", "13:00"), ("12:00", "17:00"))));
         _stub.RespondToUpdate(200, "{}");
 
         await Assert.ThrowsAsync<UnsupportedScheduleException>(() => Save(Requested("UTC")));
