@@ -42,3 +42,5 @@ references:
 artifacts:
   - path: "artifacts/specification.md"
     summary: "Behaviour of clinician availability in OLAP: weekly and date-specific hours, validation, timezone, read-back, save failure, change log, clinician identity."
+  - path: "artifacts/calendly-research.md"
+    summary: "Calendly availability write path: endpoints, rule enforcement and refusals verified with a temporary PAT, auth options and scopes, rate limits, pagination, and the service-account re-verification checklist."

@@ -5,7 +5,7 @@ title: "Research the Calendly availability write path"
 type: architecture
 mode: interactive
 dependencies: []
-status: todo
+status: done
 
 goal: >-
   Write `.enki/initiatives/scheduling-service/artifacts/calendly-research.md`, answering with evidence from the Calendly
@@ -47,4 +47,6 @@ references:
     summary: "Brief and constraints; Calendly is the source of truth."
   - path: "https://developer.calendly.com/api-docs"
     summary: "Calendly API v2 reference: availability schedules, event types, users, auth, rate limits."
-outputs: []
+outputs:
+  - path: "../artifacts/calendly-research.md"
+    summary: "Calendly availability write path research: verified and docs-only findings, auth options, rate limits, and the service-account re-verification checklist."
