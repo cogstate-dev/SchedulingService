@@ -1,7 +1,7 @@
 # yaml-language-server: $schema: ../../schemas/initiative.schema.yml
 
 slug: "scheduling-service"
-title: "Clinician availability scheduling for CTOP"
+title: "Clinician availability scheduling for OLAP"
 status: active
 
 brief:
@@ -14,20 +14,29 @@ brief:
     Weekly hours: one or more time ranges per weekday, or a day marked unavailable.
     Date-specific hours: overrides that apply to one date only and replace the weekly hours for that date.
     The service saves these hours to Calendly through the Calendly API. Calendly stays the source of truth,
-    and OLAP shows the same hours back to the clinician. A change that can't be saved to Calendly is not 
+    and OLAP shows the same hours back to the clinician. A change that can't be saved to Calendly is not
     kept in OLAP. Hours are stored in the clinician's local timezone, and every change is logged.
-    Screens are built in Storybook, wired to the real service, so they can later be replaced by production UI 
+    Screens are built in Storybook, wired to the real service, so they can later be replaced by production UI
     without changing the service.
-    Out of scope for now: copy-to-days, daily and monthly views, booking by site coordinators, 
-    and the Outlook busy-time check. The Outlook check is a later, low-priority slice.
   acceptance:
-    - TBD
+    - "A clinician sees their current weekly hours and date-specific hours in the Storybook screens, served by the real service and matching Calendly."
+    - "A clinician sets weekly hours (one or more ranges per weekday, or a weekday marked unavailable); the change is saved to Calendly and shown back."
+    - "A clinician adds, edits and removes date-specific hours, including marking a single date unavailable; on that date they replace the weekly hours."
+    - "Invalid hours (overlapping ranges, end not after start) are rejected with a clear message."
+    - "If Calendly refuses or fails a save, the clinician sees an error and OLAP keeps nothing of that change."
+    - "Hours are shown and stored in the clinician's local timezone."
+    - "Every change attempt is logged with the clinician, time, before/after values and outcome."
   constraints:
-    - TBD
+    - "Calendly is the source of truth for clinician hours; OLAP is never the authority."
+    - "The .NET solution keeps its layering (Api -> Infrastructure -> Application -> Domain); all Calendly access goes through Infrastructure."
+    - "Screens are a Storybook UI package modelled on artifact-management/ui; the service contract does not depend on the UI, so production UI can replace the screens without service changes."
+    - "Out of scope: copy-to-days, daily and monthly views, booking by site coordinators, and the Outlook busy-time check (a later, low-priority slice)."
+    - "No personal identifiers (SSN, passport, driver's licence numbers, etc.) are handled; clinicians are identified only by their OLAP and Calendly IDs."
 
 references:
-  - path: ""
-    summary: TBD
+  - path: "https://developer.calendly.com/api-docs"
+    summary: "Calendly API v2 reference: availability schedules, event types, users, auth."
+  - path: "../../../../artifact-management"
+    summary: "Sibling repo this scaffold is modelled on: Enki Initiatives (spec -> architecture -> slices), .NET conventions and the Storybook ui/ package."
 
 artifacts: []
-

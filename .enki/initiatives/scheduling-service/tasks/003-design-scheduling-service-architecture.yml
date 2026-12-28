@@ -1,0 +1,59 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "003"
+title: "Design the scheduling service architecture"
+type: architecture
+mode: autonomous
+dependencies: ["001", "002"]
+status: todo
+
+goal: >-
+  Write `.enki/initiatives/scheduling-service/artifacts/architecture.md`, mapping the Task 001 specification onto the
+  existing solution using the Task 002 research. It covers:
+  the Domain model and validation rules for weekly hours and date-specific hours;
+  Application use cases and abstractions (read hours, save weekly hours, save, edit and remove date-specific hours);
+  the Calendly adapter in Infrastructure (endpoints, mapping to and from Calendly rules, timezone, error translation,
+  retries and rate limits);
+  Calendly authentication behind an Infrastructure-only abstraction (for example a credential or token provider), with
+  the credential read from the generic configuration key `Calendly:AccessToken`, so a service account user's token or an
+  OAuth app can replace the temporary PAT without changes outside Infrastructure;
+  how a developer supplies the credential locally for the current terminal session only, without persisting it to disk,
+  user secrets, the registry or user or machine environment variables;
+  the API endpoints with request, response, status codes and problem details for each refusal;
+  how a failed Calendly save leaves nothing in OLAP;
+  change log persistence (store, entry shape, when it is written for success and failure);
+  clinician identity and the link to a Calendly user;
+  a new `ui/` Storybook package modelled on `artifact-management/ui`, and how its screens call the real service while
+  keeping the service UI-agnostic;
+  how the service is run locally with Storybook, and how CI (`validate.ps1`, the GitHub workflow) covers the UI package;
+  and a proposed vertical slicing of the implementation into end-to-end Tasks for the next Planning wave.
+instructions: |
+  - Follow the specification and research; don't re-decide behaviour. If a rule can't be built as specified, record it under Open questions with the options rather than working around it.
+  - Keep the solution's layering (Api -> Infrastructure -> Application -> Domain); Calendly and persistence only in Infrastructure.
+  - Don't assume a personal access token. Domain, Application and Api must not know which auth mechanism is used; only the Infrastructure auth component changes when the service account or an OAuth app arrives. Call out any finding from Task 002 that is marked for re-verification with the service account and design so the outcome of that re-check doesn't change code outside Infrastructure.
+  - Never hardcode Calendly IDs (user, organisation, event types); resolve them at runtime or from configuration.
+  - Reuse `artifact-management` conventions (Domain rules, problem details, ui package tooling, Storybook setup) where they fit, and name what is reused.
+  - The proposed slicing must give each slice an end-to-end reviewable increment through API and Storybook screen. The first slice shows a clinician's current weekly hours from Calendly through the API in a Storybook screen.
+  - If Task 004's prototype exists when you start, align the UI component breakdown with it; do not wait for it.
+skills:
+  - enki-autonomously
+  - enki-with-domain
+acceptance:
+  - "`architecture.md` exists under the Initiative's `artifacts/` and covers every topic listed in the goal."
+  - "Every Task 001 specification rule maps to a named module, endpoint, schema element or UI component."
+  - "Every Calendly interaction cites the Task 002 research finding it relies on."
+  - "Calendly auth sits behind an Infrastructure-only abstraction configured by `Calendly:AccessToken`, and the document shows that switching from the temporary PAT to a service account token or an OAuth app changes nothing outside Infrastructure."
+  - "No Calendly user, organisation or event-type ID is hardcoded in the design."
+  - "The document proposes a vertical slicing of the implementation, with a reviewable increment for each slice."
+  - "The architecture is added to the Initiative's `artifacts` list."
+
+references:
+  - path: "../artifacts/specification.md"
+    summary: "Task 001 output: the behaviour to map."
+  - path: "../artifacts/calendly-research.md"
+    summary: "Task 002 output: what Calendly supports, auth and error shapes."
+  - path: "SchedulingService/SchedulingService.slnx"
+    summary: "Current scaffolded solution and layer projects."
+  - path: "../../../../../artifact-management"
+    summary: "Sibling repo: .NET conventions, architecture document shape and the Storybook ui/ package to model on."
+outputs: []

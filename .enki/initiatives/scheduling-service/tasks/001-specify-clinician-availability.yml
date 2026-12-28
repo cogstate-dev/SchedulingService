@@ -1,0 +1,44 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "001"
+title: "Specify clinician availability"
+type: design
+mode: interactive
+dependencies: []
+status: todo
+
+goal: >-
+  Agree with the user on `.enki/initiatives/scheduling-service/artifacts/specification.md`, the behaviour of clinician
+  availability in OLAP. It covers, each rule with worked examples including refusals:
+  weekly hours (one or more time ranges per weekday, a weekday marked unavailable);
+  date-specific hours (add, edit, remove; a single date marked unavailable) and how they replace weekly hours on that date;
+  validation (overlapping ranges, end not after start, ranges crossing midnight, empty days, how far ahead dates may be set,
+  past dates);
+  timezone semantics (hours in the clinician's local timezone, DST transitions, a clinician changing timezone);
+  read-back (OLAP always shows what Calendly holds; what the clinician sees if Calendly differs or is unreachable);
+  save failure (a change Calendly refuses or fails leaves nothing in OLAP, and what the clinician is told);
+  the change log (what each entry records: clinician, time, before/after values, outcome; who can read it; retention);
+  and how a clinician is identified and linked to a Calendly user, using only OLAP and Calendly IDs.
+  `.enki/docs/domain.md` is updated to match, using OLAP as the product name.
+instructions: |
+  - Already decided, so do not reopen: the Initiative brief, acceptance and constraints, including Calendly as the source of truth and the out-of-scope list.
+  - Settle each open point the goal lists. Propose a recommended answer for each rather than asking open-ended questions.
+  - Behaviour only. Calendly endpoints, auth, data model, API shape and persistence belong to Tasks 002 and 003. Where a rule depends on what Calendly supports, state the intended behaviour and record the dependency under Open questions.
+  - Replace "CTOP" with OLAP in `domain.md`, noting the former name once.
+  - Record anything the user defers under Open questions.
+skills:
+  - enki-interactively
+  - enki-with-domain
+acceptance:
+  - "`specification.md` exists under the Initiative's `artifacts/` and covers every topic listed in the goal."
+  - "Every rule has at least one worked example, including a refusal case where the rule can refuse."
+  - "Each open point named in the goal is settled, or listed under Open questions with the user's agreement."
+  - "`.enki/docs/domain.md` defines the availability terms (at least Clinician, Weekly Hours, Date-specific Hours, Change Log) and uses OLAP as the product name."
+  - "The specification is added to the Initiative's `artifacts` list."
+
+references:
+  - path: "../initiative.yml"
+    summary: "Brief, acceptance and constraints this specification must satisfy."
+  - path: ".enki/docs/domain.md"
+    summary: "Domain glossary to update."
+outputs: []
