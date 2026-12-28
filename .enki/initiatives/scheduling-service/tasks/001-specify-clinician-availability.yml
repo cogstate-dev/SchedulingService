@@ -5,7 +5,7 @@ title: "Specify clinician availability"
 type: design
 mode: interactive
 dependencies: []
-status: todo
+status: done
 
 goal: >-
   Agree with the user on `.enki/initiatives/scheduling-service/artifacts/specification.md`, the behaviour of clinician
@@ -41,4 +41,8 @@ references:
     summary: "Brief, acceptance and constraints this specification must satisfy."
   - path: ".enki/docs/domain.md"
     summary: "Domain glossary to update."
-outputs: []
+outputs:
+  - path: "../artifacts/specification.md"
+    summary: "Clinician availability specification; all rules agreed with the user."
+  - path: ".enki/docs/domain.md"
+    summary: "Glossary updated with availability terms; OLAP as product name."

@@ -39,4 +39,6 @@ references:
   - path: "../../../../artifact-management"
     summary: "Sibling repo this scaffold is modelled on: Enki Initiatives (spec -> architecture -> slices), .NET conventions and the Storybook ui/ package."
 
-artifacts: []
+artifacts:
+  - path: "artifacts/specification.md"
+    summary: "Behaviour of clinician availability in OLAP: weekly and date-specific hours, validation, timezone, read-back, save failure, change log, clinician identity."

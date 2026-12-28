@@ -1,5 +1,5 @@
 # SchedulingService
-CTOP Service to schedule availability of clinicians using Calendly API integration
+OLAP service to schedule availability of clinicians using Calendly API integration
 
 ## Structure
 
