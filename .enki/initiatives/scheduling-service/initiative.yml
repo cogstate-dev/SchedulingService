@@ -1,0 +1,22 @@
+# yaml-language-server: $schema: ../../schemas/initiative.schema.yml
+
+slug: "scheduling-service"
+title: "Clinician availability scheduling for CTOP"
+status: active
+
+brief:
+  problem: >-
+    TBD
+  goal: >-
+    TBD
+  acceptance:
+    - TBD
+  constraints:
+    - TBD
+
+references:
+  - path: ""
+    summary: TBD
+
+artifacts: []
+
