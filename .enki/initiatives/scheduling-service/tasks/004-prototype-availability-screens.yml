@@ -5,7 +5,7 @@ title: "Prototype the availability screens"
 type: design
 mode: interactive
 dependencies: ["001"]
-status: todo
+status: done
 
 goal: >-
   Build a minimal clickable prototype under `.enki/initiatives/scheduling-service/artifacts/` of the weekly hours editor
@@ -35,4 +35,6 @@ references:
     summary: "Task 001 output: the behaviour and states the screens must show."
   - path: "../../../../../artifact-management/ui"
     summary: "The UI stack, components and Storybook setup to build the prototype in."
-outputs: []
+outputs:
+  - path: "../artifacts/availability-prototype"
+    summary: "Storybook prototype of the availability screens on fixture data. Run: npm install, npm run storybook (port 6007). Deviation: built on plain MUI 5, not @cogstate-dev/common-components-ui, which needs NPM_TOKEN to install; the real ui/ package will use the library. Copy icon on each weekday row is disabled and inert. Fixture date-specific hours use 2027-01-08 because the snapshot's Dec 18, 2026 is in the past. Added beyond the snapshot: Save/Cancel, add/edit dialog, banners, validation messages, and a "Times are in your timezone" line under the Weekly hours header. The review overlay and its data-proto-id markers have been removed. See the README in the folder."

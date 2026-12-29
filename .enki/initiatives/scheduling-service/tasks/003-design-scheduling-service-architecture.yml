@@ -25,7 +25,7 @@ goal: >-
   clinician identity and the link to a Calendly user;
   a new `ui/` Storybook package modelled on `artifact-management/ui`, and how its screens call the real service while
   keeping the service UI-agnostic;
-  how the service is run locally with Storybook, and how CI (`validate.ps1`, the GitHub workflow) covers the UI package;
+  how the service is run locally with Storybook, and how `validate.ps1` covers the UI package (CI is out of scope for now);
   and a proposed vertical slicing of the implementation into end-to-end Tasks for the next Planning wave.
 instructions: |
   - Follow the specification and research; don't re-decide behaviour. If a rule can't be built as specified, record it under Open questions with the options rather than working around it.
@@ -56,4 +56,6 @@ references:
     summary: "Current scaffolded solution and layer projects."
   - path: "../../../../../artifact-management"
     summary: "Sibling repo: .NET conventions, architecture document shape and the Storybook ui/ package to model on."
-outputs: []
+outputs:
+  - path: "../artifacts/architecture.md"
+    summary: "Architecture of the Scheduling Service: Domain, Application, Calendly adapter and credential provider, persistence and Change Log, REST API with problem details, the ui/ Storybook package, local run and validate.ps1 (CI out of scope), spec-rule-to-module map, vertical slicing S1-S9, open questions."

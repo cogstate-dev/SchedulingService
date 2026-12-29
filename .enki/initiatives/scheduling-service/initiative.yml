@@ -24,13 +24,14 @@ brief:
     - "A clinician adds, edits and removes date-specific hours, including marking a single date unavailable; on that date they replace the weekly hours."
     - "Invalid hours (overlapping ranges, end not after start) are rejected with a clear message."
     - "If Calendly refuses or fails a save, the clinician sees an error and OLAP keeps nothing of that change."
-    - "Hours are shown and stored in the clinician's local timezone."
+    - "Hours are shown as wall-clock times in the timezone Calendly holds for the clinician, and that timezone is shown with them."
     - "Every change attempt is logged with the clinician, time, before/after values and outcome."
   constraints:
     - "Calendly is the source of truth for clinician hours; OLAP is never the authority."
     - "The .NET solution keeps its layering (Api -> Infrastructure -> Application -> Domain); all Calendly access goes through Infrastructure."
     - "Screens are a Storybook UI package modelled on artifact-management/ui; the service contract does not depend on the UI, so production UI can replace the screens without service changes."
     - "Out of scope: copy-to-days, daily and monthly views, booking by site coordinators, and the Outlook busy-time check (a later, low-priority slice)."
+    - "Also out of scope: changing the timezone from OLAP and daylight-saving handling; real authentication and an identity provider (a Development-only placeholder identifies the caller); CI/CD changes."
     - "No personal identifiers (SSN, passport, driver's licence numbers, etc.) are handled; clinicians are identified only by their OLAP and Calendly IDs."
 
 references:
@@ -44,3 +45,7 @@ artifacts:
     summary: "Behaviour of clinician availability in OLAP: weekly and date-specific hours, validation, timezone, read-back, save failure, change log, clinician identity."
   - path: "artifacts/calendly-research.md"
     summary: "Calendly availability write path: endpoints, rule enforcement and refusals verified with a temporary PAT, auth options and scopes, rate limits, pagination, and the service-account re-verification checklist."
+  - path: "artifacts/architecture.md"
+    summary: "Architecture mapping the specification onto the solution: Domain rules, Application use cases and ports, Calendly adapter and Infrastructure-only credential provider (Calendly:AccessToken), Change Log and link persistence, REST API and problem details, the ui/ Storybook package, local run and CI, spec rule to module map, proposed vertical slicing (S1-S9) and open questions."
+  - path: "artifacts/availability-prototype"
+    summary: "Clickable Storybook prototype of the weekly hours and date-specific hours editors on fixture data (plain MUI 5, dark style of the user's snapshot): view, add and remove ranges, unavailable weekday or date, date-specific add/edit/remove, validation refusals (overlap, end before start, 15-minute step, past and too-far dates), save in progress, Calendly rejection and failure. Run: npm install, npm run storybook (port 6007). Not the production ui/ package, which will use @cogstate-dev/common-components-ui."
