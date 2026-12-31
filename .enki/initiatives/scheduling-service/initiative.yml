@@ -33,16 +33,16 @@ brief:
   constraints:
     - "Calendly is the source of truth for clinician hours; OLAP is never the authority."
     - "The .NET solution keeps its layering (Api -> Infrastructure -> Application -> Domain); all Calendly access goes through Infrastructure."
-    - "Screens are a Storybook UI package modelled on artifact-management/ui; the service contract does not depend on the UI, so production UI can replace the screens without service changes."
+    - "Screens are a Storybook UI package (ui/) grown from the availability prototype on plain MUI 5 until the UX team's designs arrive; the service contract does not depend on the UI, so production UI can replace the screens without service changes."
+    - "The Calendly credential is configuration only: a developer's personal access token for local development, the service account's credentials when deployed. Switching needs no code change; re-verifying Calendly behaviour with the service account is a later Task, once the account is available."
     - "Out of scope: copy-to-days, daily and monthly views, booking by site coordinators, and the Outlook busy-time check (a later, low-priority slice)."
+    - "Also out of scope (follow-up): a screen for reading the Change Log, and Administrator management of Calendly Links; until then entries are checked in the database and a Development-only seeder links the token owner."
     - "Also out of scope: changing the timezone from OLAP and daylight-saving handling; real authentication and an identity provider (a Development-only placeholder identifies the caller); CI/CD changes."
     - "No personal identifiers (SSN, passport, driver's licence numbers, etc.) are handled; clinicians are identified only by their OLAP and Calendly IDs."
 
 references:
   - path: "https://developer.calendly.com/api-docs"
     summary: "Calendly API v2 reference: availability schedules, event types, users, auth."
-  - path: "../../../../artifact-management"
-    summary: "Sibling repo this scaffold is modelled on: Enki Initiatives (spec -> architecture -> slices), .NET conventions and the Storybook ui/ package."
 
 artifacts:
   - path: "artifacts/specification.md"

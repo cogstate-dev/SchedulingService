@@ -1,0 +1,50 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "005"
+title: "Bring the specification and architecture in line with agreed decisions"
+type: documentation
+mode: autonomous
+dependencies: ["003"]
+status: todo
+
+goal: >-
+  `specification.md` and `architecture.md` no longer contradict each other or the Initiative brief.
+  The specification is amended for the four decisions recorded in architecture §16.1: AD1 (no `24:00`; times run
+  `00:00` to `23:59`, `23:59` is the last end and exempt from the 15-minute step; the midnight example becomes
+  `22:00-23:59`), AD2 (timezone change and daylight saving deferred; T2-T5 marked deferred; "today" is the server's
+  local date, with the G15 mismatch stated), AD3 (no save happens if the Change Log entry cannot be written first),
+  and AD5 (the caller is identified by a Development-only placeholder until authentication is built).
+  The architecture gains one new section, "Decisions from the second planning wave", recording:
+  the `ui/` package is grown from the Task 004 prototype on plain MUI 5 (no `@cogstate-dev/common-components-ui`,
+  no `NPM_TOKEN`) until the UX team's designs arrive, with display components separated from data and state so the
+  designs replace only display components;
+  this repository does not depend on or copy from artifact-management; the conventions §17 names are built here directly;
+  the Calendly credential is configuration only (a developer's PAT locally, the service account's credential when
+  deployed) and re-verification with the service account (S9) is a later Task;
+  S7 (Change Log screen) and S8 (Administrator link management) are out of scope for this Initiative;
+  the status codes `412`, `422`, `428` (G3) and the slice order are confirmed.
+instructions: |
+  - Edit in place; keep each document's structure and numbering. Mark every amended specification rule `*(amended: ADn)*` so the change is traceable.
+  - Do not re-decide anything: the decisions are the architecture's §16.1 and the Initiative brief's constraints.
+  - In the architecture, add the new section and fix only statements that now contradict it (for example §10.1 "Reused from artifact-management/ui", §10.3 library blocks, §11.1 `NPM_TOKEN`, §11.2 `NPM_TOKEN` message, §17, and §16.1's note that the specification will differ). Leave the rest of the design untouched.
+  - Update `.enki/docs/domain.md` only if a term's meaning changed (for example Clinician Timezone being display-only for now).
+skills:
+  - enki-autonomously
+  - enki-with-domain
+acceptance:
+  - "`specification.md` states W1, the midnight rule and its examples with `23:59`, and marks T2-T5 and daylight saving as deferred, with the server-local \"today\" stated (AD1, AD2)."
+  - "`specification.md` states that no save is made if the Change Log entry cannot be written first (AD3) and that the caller is a Development-only placeholder until authentication is built (AD5)."
+  - "`architecture.md` has the \"Decisions from the second planning wave\" section covering every point in the goal, and no remaining statement requires `@cogstate-dev/common-components-ui`, `NPM_TOKEN` or artifact-management for this Initiative."
+  - "§16.1's statement that the specification differs from the architecture is removed or marked resolved."
+  - "The Initiative's `artifacts` summaries for the specification and architecture are updated to mention the amendments."
+
+references:
+  - path: "../initiative.yml"
+    summary: "Brief and constraints as revised in the second planning wave."
+  - path: "../artifacts/specification.md"
+    summary: "Task 001 output to amend."
+  - path: "../artifacts/architecture.md"
+    summary: "Task 003 output; §16.1 lists AD1-AD5, §14 the slicing, §10-§11 and §17 the statements to correct."
+  - path: ".enki/docs/domain.md"
+    summary: "Glossary; update only if a term's meaning changed."
+outputs: []

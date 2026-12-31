@@ -1,0 +1,47 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "008"
+title: "Show refused, failed, unconfirmed and stale saves"
+type: implementation
+mode: autonomous
+dependencies: ["007"]
+status: todo
+
+goal: >-
+  Architecture slice S3. When a save does not go through, the Clinician sees why, OLAP keeps nothing of the change, the
+  screen shows what Calendly holds, and the Change Log records the right outcome (spec §7, R5):
+  Calendly refuses the change → `422 calendly-rejected`, *Rejected by Calendly*;
+  Calendly unreachable, timing out or failing → `502/503/504 calendly-unavailable`, *Failed*;
+  the write was sent but the result can't be confirmed → `502 save-unconfirmed`, *Unconfirmed*;
+  the hours changed elsewhere since the screen loaded → `412 stale-hours` with `current`, *Refused* (OQ4 option a).
+  It delivers what architecture §14 lists for S3: every `CalendlyErrorTranslator` row of §5.7, the 5xx and
+  lost-answer read-back branches of §5.4 step 8, retries, timeouts and the 30 s cap of §5.8 with `Retry-After` on `503`,
+  the `HoursVersion` stale check, the per-user `KeyedAsyncLock`, the Change Log handling when the final-row append fails
+  (§7.2), and in `ui/` the `StaleHoursNotice` and the Banner kinds for each outcome, with the refreshed hours shown.
+instructions: |
+  - Follow the architecture (and Task 005's decisions section where it exists). Replace Task 007's simplified non-200 handling with the full §5.4/§5.7 behaviour; the weekly save is the change used to prove it, and the mechanism must serve every `AvailabilityChange` so Tasks 009 and 010 reuse it unchanged.
+  - Prove each outcome with Infrastructure unit tests through the fake HTTP handler (research-shaped bodies: 400, 401, 403 scope, 403 `feature_not_in_plan`, 404, 429 with and without `Retry-After`, 500, other 5xx, a lost answer, an unparseable body) and Api tests for each problem type and status.
+  - Fixture stories show each state the live account can't produce on demand; point out to the user that the stale, unconfirmed and rate-limited notices are added states not in the snapshot.
+  - Task 009 may run in parallel and touch the gateway and mapper; keep changes in the translator, save-sequence branches and resilience pipeline where possible.
+  - Never ask for the Calendly token in chat. For the live check, ask the user to change hours on the Calendly site in another tab and then save from the screen.
+skills:
+  - enki-autonomously
+acceptance:
+  - "Infrastructure unit tests cover every row of architecture §5.7 and both branches of §5.4 step 8 (change landed → Saved; unchanged → Failed; read-back fails or differs → Unconfirmed), and show the `PATCH` is retried only on 429 and never on a timeout or 5xx."
+  - "Application unit tests show the Change Log entry for Rejected by Calendly, Failed, Unconfirmed and stale Refused matches the §7.2 table, and that a failed final-row append leaves the save standing and the attempt shown as Unconfirmed."
+  - "Api unit tests cover `412 stale-hours`, `422 calendly-rejected`, `502/503/504 calendly-unavailable` (with `Retry-After` on 503) and `502 save-unconfirmed`, each with `outcome` and `current` as in §9.4."
+  - "Concurrent saves for one Calendly user are serialised by the per-user lock (unit test)."
+  - "The ui shows each outcome's message, keeps the entered values for a retry where the spec says so, and shows Calendly's hours; fixture stories and Jest tests cover rejected, failed, unconfirmed, rate-limited and stale."
+  - "`.\\validate.ps1` passes."
+  - "The user has triggered a stale save in the Live story and seen the stale notice with the current hours and a Refused Change Log row."
+
+references:
+  - path: "../artifacts/architecture.md"
+    summary: "§5.4 save sequence, §5.5 version and lock, §5.7 error translation, §5.8 retries and timeouts, §7.2 Change Log failure handling, §9.4 problem details, §14 S3."
+  - path: "../artifacts/specification.md"
+    summary: "§7 save failure table and R5 stale save, with messages."
+  - path: "../artifacts/calendly-research.md"
+    summary: "§4 responses seen and all-or-nothing behaviour; §6 change detection; §8 rate limits."
+  - path: "../artifacts/availability-prototype"
+    summary: "Banner style for the rejection and failure states (stories CalendlyRejects, CalendlyFails)."
+outputs: []

@@ -1,0 +1,62 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "006"
+title: "Show a Clinician their current weekly hours from Calendly"
+type: implementation
+mode: autonomous
+dependencies: ["003", "004"]
+status: todo
+
+goal: >-
+  Architecture slice S1 (walking skeleton), end to end and read-only. With the API running locally against a developer's
+  Calendly account and Storybook open on the Live story, the linked development Clinician sees the Weekly Hours Calendly
+  holds (one or more ranges per weekday, or Unavailable) with the Calendly schedule timezone shown next to them.
+  The other Live callers show the other read states: an unlinked Clinician sees the not-linked notice (I4), a request for
+  another Clinician's hours is refused with "You can only view and change your own hours." (I6), and an unreachable
+  Calendly shows the load error with editing disabled (R3, I5). `dateSpecificHours` is `[]` until Task 009.
+  It delivers everything architecture §14 lists for S1: solution wiring (sample `/weatherforecast` removed,
+  `AddApplication`/`AddInfrastructure`, `GlobalExceptionMiddleware`, problem details); the Domain hours types and
+  `CalendlyLink`; `HoursService.GetAsync`, the ports and `ClinicianAccessPolicy`; the Calendly client, auth handler,
+  `ICalendlyCredentialProvider` with `ConfiguredTokenProvider`, read mapping and `HoursVersionCalculator`;
+  `SchedulingDbContext` with the `CalendlyLink` migration and the Development-only link seeder (§11.3);
+  `GET /api/v1/clinicians/{clinicianId}/hours` with `ETag`; the Development-only `HeaderCallerContext`;
+  the `ui/` package with `createSchedulingApiClient`, a read-only `AvailabilityScreen`, `WeeklyHoursEditor`,
+  `WeekdayRow`, `RangeRow`, `TimezoneNote`, `LoadErrorNotice`, `NotLinkedNotice`, Live and fixture stories;
+  `validate.ps1` extended to `ui/`; and README run instructions, including how to switch from a developer's PAT to the
+  service account by configuration only.
+instructions: |
+  - The architecture governs the design; follow its §3-§11 for what S1 needs. Where Task 005's "Decisions from the second planning wave" exist they govern; if Task 005 is not done yet, apply these decisions directly:
+    - `ui/` (package `@cogstate-dev/scheduling-service-ui`) is grown from the Task 004 prototype: React 18, TypeScript, plain MUI 5 and Emotion, Storybook 8.6, Jest with Testing Library, Node 22. Do not use `@cogstate-dev/common-components-ui`; no `NPM_TOKEN` is needed. Reproduce the prototype's look and its component names.
+    - Do not reference or copy from artifact-management; build the conventions the architecture names (problem details writer, Domain exceptions, `ICallerContext`, package scripts, Storybook dev proxy) here.
+  - Keep display and data apart so the UX team's designs can replace only display components: display components (`WeeklyHoursEditor`, `WeekdayRow`, `RangeRow`, `TimezoneNote`, the notices) take props only and never call the client; loading and screen state live in `AvailabilityScreen` (or a hook it uses); `createSchedulingApiClient` is the only module doing HTTP. State this split in `ui/README.md`.
+  - Credential: only `ConfiguredTokenProvider` reading `Calendly:AccessToken` is built now (no OAuth provider). Follow §6.1 guards (redaction, the no-secret-in-config test, the architecture test that nothing outside Infrastructure references the auth namespace) and §6.4 (`scripts/Use-CalendlyToken.ps1`, dot-sourced, no secret in it). The README explains that a deployed environment sets `Calendly:AccessToken` to the service account's token from its secret store and that nothing else changes; note the open risk that the service-account re-check may show per-Clinician consent is needed (architecture OQ9).
+  - Never ask for the Calendly token in chat. If a live check is needed, tell the user the exact commands to run in their own terminal (token entered at the prompt) and ask them to report what the screen shows. No Calendly user, organisation or schedule ID in code, config, fixtures (use the §5.6 `FIXTURE-` URIs) or docs.
+  - Database: LocalDB via `ConnectionStrings:SchedulingDb` from user-secrets or the terminal environment; document migration commands in the README. Docker is not available on the user's machine: write Integration-category tests as the architecture says, but `validate.ps1` excludes them as it does today.
+  - Extend `validate.ps1` per architecture §11.2 for `ui/` (`lint`, `build`, `test`, `format`), with the missing-`node_modules` message telling the user to run `npm ci` in `ui/`. Storybook runs on port 6006 and proxies `/api` to `SCHEDULING_API_URL` (default `http://localhost:5043`).
+  - Leave the prototype under `artifacts/` unchanged. No CI changes.
+skills:
+  - enki-autonomously
+acceptance:
+  - "`GET /api/v1/clinicians/{clinicianId}/hours` returns the §9.1 `HoursResponse` (seven weekdays Monday to Sunday, `timezone`, `version`, `today`, `editableUntil`, `dateSpecificHours: []`) with an `ETag`, read live from Calendly on every call; Api unit tests cover 200, `403 forbidden` (I6), `409 not-linked` (I4) and `calendly-unavailable` (R3, I5) problem details."
+  - "Infrastructure unit tests, through a fake HTTP handler serving research-shaped bodies, cover the read mapping (several ranges, `intervals: []` and missing weekday as Unavailable, `00:00`/`23:59`, zero-length dropped), `HoursVersionCalculator`, and read-path error translation."
+  - "Tests prove the credential guards: startup fails naming `Calendly:AccessToken` (never a value) when it is missing; no committed `appsettings*.json` or `launchSettings.json` defines it; no type outside Infrastructure references the Calendly authentication namespace."
+  - "The Development link seeder links the configured development Clinician to the token owner via `GET /users/me`, and the service refuses to start the seeder or `HeaderCallerContext` outside Development."
+  - "The `ui/` package has Live stories (linked Clinician, unlinked Clinician, second Clinician, unreachable) and fixture stories for viewing, not linked and load error; display components take props only and have Jest tests; `createSchedulingApiClient` is the only HTTP module and imports nothing from the service."
+  - "The README documents running API plus Storybook locally with a developer's PAT entered per terminal session, the LocalDB setup, and switching to the service account by setting `Calendly:AccessToken` only; `ui/README.md` documents the display/data split."
+  - "`.\\validate.ps1` passes and runs lint, build and test for both the .NET solution and `ui/`."
+  - "The user has run the Live story against their Calendly account and confirmed the weekly hours and timezone match Calendly."
+
+references:
+  - path: "../artifacts/architecture.md"
+    summary: "§3-§11 design; §14 S1 scope; §6 credential provider and guards; §9.1 response shape; §9.4 problem details; §10 ui package; §11 local run and validate.ps1."
+  - path: "../artifacts/specification.md"
+    summary: "Rules R1, R3, R4, I4-I6, T1, W3 that this slice shows."
+  - path: "../artifacts/calendly-research.md"
+    summary: "E1 and E3 response shapes and read-path errors for the fake HTTP handler."
+  - path: "../artifacts/availability-prototype"
+    summary: "Task 004 prototype: the look, component names and Storybook setup the ui/ package grows from."
+  - path: "validate.ps1"
+    summary: "Validation entry point to extend for ui/."
+  - path: "SchedulingService/SchedulingService.slnx"
+    summary: "The scaffolded solution and layer projects."
+outputs: []

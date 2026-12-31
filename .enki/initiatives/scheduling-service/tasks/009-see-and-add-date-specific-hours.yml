@@ -1,0 +1,48 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "009"
+title: "See and add Date-specific Hours"
+type: implementation
+mode: autonomous
+dependencies: ["007"]
+status: todo
+
+goal: >-
+  Architecture slice S4. The screen's "Date-specific hours" panel lists the Clinician's overrides from today on, read
+  from Calendly (past dates absent, grouped by year, each with its ranges or Unavailable, an empty state when there are
+  none). **+ Hours** opens the date dialog and adds Date-specific Hours for one date, with ranges or marked Unavailable;
+  the change is saved to Calendly as one Change Attempt and shown back, and on that date the hours replace the Weekly
+  Hours (D1, D2, D5, D6, W5). Adding to a date that already has hours is refused (`409 date-hours-exist`, with
+  `current`); a past date or one beyond 12 months is refused before anything is sent (§4, D8); range rules apply as for
+  weekly hours. Each attempt is logged.
+  It delivers what architecture §14 lists for S4: `DateSpecificHours`, `AddDateHours`, the date-window rules, read
+  mapping of `date` rules (from today on, zero-length dropped, duplicates merged), the add write (§5.3),
+  `POST /api/v1/clinicians/{clinicianId}/hours/dates` returning `201` with `Location`, `DateSpecificHoursList` and
+  `DateDialog` (add mode) with limits from `today` and `editableUntil`.
+instructions: |
+  - Follow the architecture (and Task 005's decisions section where it exists). Reuse the Change Attempt runner, Change Log and gateway read-modify-write from Task 007 unchanged in shape; a new `AvailabilityChange` kind should be all the runner needs.
+  - Task 008 may run in parallel and touch the translator and save-sequence branches; keep this Task's gateway changes to the mapper and the new change kind.
+  - Tests use the specification's worked examples (2027 dates) with a fake `TimeProvider`; "today" is the server's local date (AD2).
+  - The dialog's edit mode, row edit and remove actions belong to Task 010; render no edit or remove controls that do nothing.
+  - Never ask for the Calendly token in chat. For the live check, ask the user to add a date and an Unavailable date and confirm on the Calendly site.
+skills:
+  - enki-autonomously
+acceptance:
+  - "Domain unit tests cover D1, D2, D5 and the future and past date rules with the specification's examples and messages."
+  - "Infrastructure unit tests show date rules mapped on read (from today on, Unavailable as `intervals: []`) and that an add sends the raw `wday` rules unchanged, the existing future `date` rules unchanged and one new `date` rule."
+  - "Api unit tests cover `201` with `Location` and the read-back `HoursResponse`, `400 validation` for past, beyond 12 months and range rules, and `409 date-hours-exist` with `current`."
+  - "`GET …/hours` now returns `dateSpecificHours` from today on, sorted by date."
+  - "The ui lists date-specific hours and adds a date with ranges or as Unavailable; the dialog limits dates to `today`..`editableUntil` and shows the refusal messages; fixture stories and Jest tests cover list, empty, add, Unavailable date and each refusal."
+  - "`.\\validate.ps1` passes."
+  - "The user has added a date with ranges and an Unavailable date from the Live story and confirmed both on the Calendly site and in the Change Log."
+
+references:
+  - path: "../artifacts/architecture.md"
+    summary: "§3.1-§3.2 date types and rules, §5.3 date rule mapping and the write, §9.2 endpoint 3, §9.4 problem details, §10.3 DateSpecificHoursList and DateDialog, §14 S4, G9, G10."
+  - path: "../artifacts/specification.md"
+    summary: "§3 Date-specific Hours (D1-D8), §4 future and past limits, with worked examples."
+  - path: "../artifacts/calendly-research.md"
+    summary: "§3.2-§3.4 date rule representation and what Calendly accepts or refuses for dates."
+  - path: "../artifacts/availability-prototype"
+    summary: "Date-specific hours panel and dialog look (stories AddDateHours, PastDate, NoDateHours)."
+outputs: []
