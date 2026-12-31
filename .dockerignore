@@ -1,0 +1,16 @@
+.git
+.github
+.gitignore
+.vs
+.vscode
+.claude
+.enki
+.scratch
+**/bin
+**/obj
+**/node_modules
+**/TestResults
+**/*.user
+**/*.suo
+**/.env
+**/.env.*
