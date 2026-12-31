@@ -6,26 +6,30 @@ status: active
 
 brief:
   problem: >-
-    OLAP (formerly CTOP) has no way for clinicians to define when they are available for
-    assessment sessions. Without this, site coordinators can't tell when a clinician can be booked.
-    That slows scheduling across studies and sites and risks bookings outside a clinician's working hours.
+    Clinicians cannot tell OLAP when they are available for assessment sessions, so
+    site coordinators cannot see when a clinician can be booked and risk bookings
+    outside working hours.
   goal: >-
-    Clinicians can define and manage their working hours in OLAP:
-    Weekly hours: one or more time ranges per weekday, or a day marked unavailable.
-    Date-specific hours: overrides that apply to one date only and replace the weekly hours for that date.
-    The service saves these hours to Calendly through the Calendly API. Calendly stays the source of truth,
-    and OLAP shows the same hours back to the clinician. A change that can't be saved to Calendly is not
-    kept in OLAP. Hours are stored in the clinician's local timezone, and every change is logged.
-    Screens are built in Storybook, wired to the real service, so they can later be replaced by production UI
-    without changing the service.
+    A clinician can view and manage their working hours in OLAP, end to end. They
+    use a Storybook screen running against the real Scheduling Service, which reads
+    and writes the hours in Calendly through the Calendly API. Calendly stays the
+    source of truth, and the screen always shows back what Calendly holds.
+    The clinician can:
+      - see their weekly hours (one or more time ranges per weekday, or a day marked
+        unavailable) and their date-specific hours;
+      - change their weekly hours;
+      - add, edit and remove date-specific hours, which replace the weekly hours for
+        that one date.
+    A change Calendly can't save is not kept in OLAP, and the clinician is told why.
+    Every change attempt is validated, shown in the clinician's timezone as held by
+    Calendly, and logged with its outcome. The same screens can later be replaced by
+    production UI without changing the service.
   acceptance:
-    - "A clinician sees their current weekly hours and date-specific hours in the Storybook screens, served by the real service and matching Calendly."
-    - "A clinician sets weekly hours (one or more ranges per weekday, or a weekday marked unavailable); the change is saved to Calendly and shown back."
-    - "A clinician adds, edits and removes date-specific hours, including marking a single date unavailable; on that date they replace the weekly hours."
-    - "Invalid hours (overlapping ranges, end not after start) are rejected with a clear message."
-    - "If Calendly refuses or fails a save, the clinician sees an error and OLAP keeps nothing of that change."
-    - "Hours are shown as wall-clock times in the timezone Calendly holds for the clinician, and that timezone is shown with them."
-    - "Every change attempt is logged with the clinician, time, before/after values and outcome."
+    - "View hours: a clinician sees their current weekly hours and date-specific hours in the Storybook screens, served by the real service and matching Calendly, as wall-clock times in the timezone Calendly holds for them, with that timezone shown."
+    - "Change weekly hours: a clinician sets weekly hours (one or more ranges per weekday, or a weekday marked unavailable) in the screen; the change is saved to Calendly through the service and the screen shows back what Calendly holds."
+    - "Date-specific hours: a clinician adds, edits and removes date-specific hours in the screen, including marking a single date unavailable; each change is saved to Calendly and shown back, and on that date the hours replace the weekly hours."
+    - "Failed save: if Calendly refuses or fails a save, the clinician sees an error saying why in the screen and OLAP keeps nothing of that change."
+    - "Every change, in each of the slices above: invalid hours (overlapping ranges, end not after start) are rejected with a clear message before anything is sent to Calendly, hours are shown back in the timezone Calendly holds, and the attempt is logged with the clinician, time, before/after values and outcome, whether it succeeded or not."
   constraints:
     - "Calendly is the source of truth for clinician hours; OLAP is never the authority."
     - "The .NET solution keeps its layering (Api -> Infrastructure -> Application -> Domain); all Calendly access goes through Infrastructure."

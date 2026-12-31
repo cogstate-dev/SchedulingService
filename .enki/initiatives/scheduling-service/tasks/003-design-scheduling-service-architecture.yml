@@ -5,7 +5,7 @@ title: "Design the scheduling service architecture"
 type: architecture
 mode: autonomous
 dependencies: ["001", "002"]
-status: todo
+status: done
 
 goal: >-
   Write `.enki/initiatives/scheduling-service/artifacts/architecture.md`, mapping the Task 001 specification onto the
