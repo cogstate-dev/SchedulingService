@@ -1,0 +1,288 @@
+$schema: "http://json-schema.org/draft-07/schema#"
+title: Enki Architectural Review Schema
+description: A structural architecture assessment of the current project code represented by completed Initiative Tasks.
+
+type: object
+required: [sequence, done_tasks, outcome, coverage, findings, needs_verification]
+additionalProperties: false
+properties:
+  sequence:
+    type: integer
+    minimum: 1
+    description: Initiative-local review sequence. The report filename uses this value with a minimum width of two digits.
+
+  done_tasks:
+    type: array
+    minItems: 1
+    uniqueItems: true
+    items:
+      type: string
+      pattern: '^[0-9]{3}$'
+    description: Completed Task IDs at the time of review, sorted in ascending numeric order.
+
+  outcome:
+    type: string
+    enum: [clear, findings, needs-verification]
+    description: Result derived from the confirmed and uncertain concern arrays.
+
+  coverage:
+    type: array
+    minItems: 22
+    maxItems: 22
+    uniqueItems: true
+    description: One disposition for each structural rubric rule.
+    items:
+      $ref: "#/definitions/coverage"
+    allOf:
+      - contains: {type: object, properties: {rule: {const: MOD-01}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: MOD-02}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: MOD-03}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: MOD-04}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: MOD-05}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: MOD-06}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: DEP-01}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: DEP-02}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: DEP-03}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: DEP-04}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: CHG-01}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: CHG-02}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: CHG-03}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: CHG-04}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: BND-01}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: BND-02}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: BND-03}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: ABS-01}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: ABS-02}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: ABS-03}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: TST-01}}, required: [rule]}
+      - contains: {type: object, properties: {rule: {const: TST-02}}, required: [rule]}
+
+  findings:
+    type: array
+    items:
+      $ref: "#/definitions/finding"
+    description: Confirmed structural problems grouped by root cause.
+
+  needs_verification:
+    type: array
+    items:
+      $ref: "#/definitions/verification"
+    description: Structural concerns that current evidence cannot confirm.
+
+allOf:
+  - if:
+      properties:
+        findings:
+          type: array
+          minItems: 1
+    then:
+      properties:
+        outcome:
+          const: findings
+    else:
+      if:
+        properties:
+          needs_verification:
+            type: array
+            minItems: 1
+      then:
+        properties:
+          outcome:
+            const: needs-verification
+      else:
+        properties:
+          outcome:
+            const: clear
+
+definitions:
+  rule_id:
+    type: string
+    enum:
+      - MOD-01
+      - MOD-02
+      - MOD-03
+      - MOD-04
+      - MOD-05
+      - MOD-06
+      - DEP-01
+      - DEP-02
+      - DEP-03
+      - DEP-04
+      - CHG-01
+      - CHG-02
+      - CHG-03
+      - CHG-04
+      - BND-01
+      - BND-02
+      - BND-03
+      - ABS-01
+      - ABS-02
+      - ABS-03
+      - TST-01
+      - TST-02
+
+  evidence:
+    type: object
+    required: [path, observation]
+    additionalProperties: false
+    properties:
+      path:
+        type: string
+        minLength: 1
+        pattern: '^(?![A-Za-z][A-Za-z0-9+.-]*:)(?!/)(?!#)(?!\.\.?/).+'
+        description: Repository-relative project-code path.
+      symbol:
+        type: string
+        minLength: 1
+        maxLength: 160
+      observation:
+        type: string
+        minLength: 1
+        maxLength: 500
+
+  coverage:
+    type: object
+    required: [rule, disposition]
+    additionalProperties: false
+    properties:
+      rule:
+        $ref: "#/definitions/rule_id"
+      disposition:
+        type: string
+        enum: [pass, finding, needs-verification, not-applicable]
+        description: |
+          - `pass`: The relevant current structure meets the rule.
+          - `finding`: At least one confirmed finding applies to the rule.
+          - `needs-verification`: Evidence raises a concern, but no confirmed finding applies to the rule.
+          - `not-applicable`: The Initiative implementation contains no structure that the rule can assess. State why.
+      finding_refs:
+        type: array
+        uniqueItems: true
+        items:
+          type: string
+          pattern: '^AR-[0-9]{3}$'
+      verification_refs:
+        type: array
+        uniqueItems: true
+        items:
+          type: string
+          pattern: '^AV-[0-9]{3}$'
+      note:
+        type: string
+        minLength: 1
+        maxLength: 300
+    allOf:
+      - if:
+          properties: {disposition: {const: finding}}
+          required: [disposition]
+        then:
+          required: [finding_refs]
+          properties:
+            finding_refs: {type: array, minItems: 1}
+      - if:
+          properties: {disposition: {const: needs-verification}}
+          required: [disposition]
+        then:
+          required: [verification_refs]
+          properties:
+            verification_refs: {type: array, minItems: 1}
+          not:
+            required: [finding_refs]
+      - if:
+          properties:
+            disposition: {enum: [pass, not-applicable]}
+          required: [disposition]
+        then:
+          not:
+            anyOf:
+              - required: [finding_refs]
+              - required: [verification_refs]
+      - if:
+          properties: {disposition: {const: not-applicable}}
+          required: [disposition]
+        then:
+          required: [note]
+          properties:
+            note: {type: string}
+
+  finding:
+    type: object
+    required: [id, title, rules, impact, evidence, rationale, resolution, validation]
+    additionalProperties: false
+    properties:
+      id:
+        type: string
+        pattern: '^AR-[0-9]{3}$'
+      title:
+        type: string
+        minLength: 1
+        maxLength: 120
+      rules:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items:
+          $ref: "#/definitions/rule_id"
+      impact:
+        type: string
+        enum: [local, subsystem, systemic]
+        description: |
+          - `local` for one module or one narrow boundary.
+          - `subsystem` for collaborating modules or one application layer.
+          - `systemic` when the problem crosses subsystem boundaries or affects repository-wide dependency structure.
+      evidence:
+        type: array
+        minItems: 1
+        maxItems: 5
+        items:
+          $ref: "#/definitions/evidence"
+      rationale:
+        type: string
+        minLength: 1
+        maxLength: 800
+      resolution:
+        type: string
+        minLength: 1
+        maxLength: 800
+      validation:
+        type: array
+        minItems: 1
+        description: Observable structural qualities that show the resolution is complete. These are not implementation steps.
+        maxItems: 5
+        items:
+          type: string
+          minLength: 1
+          maxLength: 300
+
+  verification:
+    type: object
+    required: [id, title, rules, evidence, uncertainty, verification]
+    additionalProperties: false
+    properties:
+      id:
+        type: string
+        pattern: '^AV-[0-9]{3}$'
+      title:
+        type: string
+        minLength: 1
+        maxLength: 120
+      rules:
+        type: array
+        minItems: 1
+        uniqueItems: true
+        items:
+          $ref: "#/definitions/rule_id"
+      evidence:
+        type: array
+        minItems: 1
+        maxItems: 5
+        items:
+          $ref: "#/definitions/evidence"
+      uncertainty:
+        type: string
+        minLength: 1
+        maxLength: 600
+      verification:
+        type: string
+        minLength: 1
+        maxLength: 500

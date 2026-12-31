@@ -1,0 +1,40 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "010"
+title: "Edit and remove Date-specific Hours"
+type: implementation
+mode: autonomous
+dependencies: ["009"]
+status: todo
+
+goal: >-
+  Architecture slice S5. From each row of the Date-specific hours panel the Clinician edits that date's ranges or its
+  Unavailable status (D3, D5) or removes the override so the date follows the Weekly Hours again (D4). Each is one
+  Change Attempt, saved to Calendly, shown back and logged (D6). Editing or removing a date with no override is refused
+  with "No date-specific hours for that date." (`404 no-date-hours`, with `current`); past dates are refused as in §4.
+  Saving Weekly Hours leaves every Date-specific Hours entry untouched, shown end to end (D7).
+  It delivers what architecture §14 lists for S5: `EditDateHours`, `RemoveDateHours`,
+  `PUT` and `DELETE /api/v1/clinicians/{clinicianId}/hours/dates/{date}` (both `200` with the read-back `HoursResponse`),
+  the `DateDialog` edit mode and the row edit and remove actions.
+instructions: |
+  - Follow the architecture (and Task 005's decisions section where it exists). Reuse the runner, gateway and failure handling from Tasks 007-009; the two new `AvailabilityChange` kinds should be all they need.
+  - Tests use the specification's worked examples (D3, D4, D5, D7 with 2027 dates) and a fake `TimeProvider`.
+  - Never ask for the Calendly token in chat. For the live check, ask the user to edit a date, remove a date, and save weekly hours, then confirm on the Calendly site that the remaining dates are unchanged.
+skills:
+  - enki-autonomously
+acceptance:
+  - "Domain unit tests cover D3, D4, D5 and D7 with the specification's examples, including the `NoDateHours` refusal for edit and remove."
+  - "Infrastructure unit tests show an edit replaces only that date's rule and a remove drops only that date's rule, leaving `wday` rules and other future `date` rules unchanged."
+  - "Api unit tests cover `200` for edit and remove, `404 no-date-hours` with `current`, and `400 validation` for past dates and range rules."
+  - "The ui edits a date's ranges or Unavailable status and removes a date from its row; fixture stories and Jest tests cover edit, remove and the refusal."
+  - "`.\\validate.ps1` passes."
+  - "The user has edited and removed a date from the Live story, then saved weekly hours, and confirmed on the Calendly site that the remaining Date-specific Hours are unchanged and the Change Log has an entry for each attempt."
+
+references:
+  - path: "../artifacts/architecture.md"
+    summary: "§3.1 AvailabilityChange kinds, §5.3 the edit and remove writes, §9.2 endpoints 4 and 5, §9.4 problem details, §10.3 DateDialog and list actions, §14 S5."
+  - path: "../artifacts/specification.md"
+    summary: "§3 D3-D7 rules and worked examples."
+  - path: "../artifacts/availability-prototype"
+    summary: "Edit and remove controls on date rows and the dialog in edit mode."
+outputs: []

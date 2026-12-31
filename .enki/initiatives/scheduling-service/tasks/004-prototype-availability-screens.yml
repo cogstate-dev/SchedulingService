@@ -1,0 +1,40 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "004"
+title: "Prototype the availability screens"
+type: design
+mode: interactive
+dependencies: ["001"]
+status: done
+
+goal: >-
+  Build a minimal clickable prototype under `.enki/initiatives/scheduling-service/artifacts/` of the weekly hours editor
+  and the date-specific hours editor, reproducing the user's UI snapshot as closely as possible. It runs on fixture data
+  and shows the states the specification defines: viewing current hours, adding and removing time ranges, marking a
+  weekday or a date unavailable, adding, editing and removing date-specific hours, validation errors, a save in progress,
+  and a Calendly save failure.
+instructions: |
+  - The UI snapshot is the design. Match its layout, controls, wording and visual style as closely as possible; do not propose a new design or improvements. Where the snapshot does not show a state the specification requires (for example an error), add it in the snapshot's own style and point it out to the user.
+  - If the snapshot is not at the referenced path, stop and ask the user to place it there.
+  - Use the `artifact-management/ui` stack and components (React, `@cogstate-dev/common-components-ui`, Storybook) so the prototype feels real; no backend or Calendly calls.
+  - Respect the Initiative's out-of-scope list: no copy-to-days behaviour, daily or monthly views. The snapshot's copy icon on each weekday row is shown disabled, with no behaviour, so the layout matches and the later feature has its place.
+  - Review rounds focus on fidelity to the snapshot and coverage of specified states, not on redesign.
+skills:
+  - enki-prototype-web-ui
+  - enki-interactively
+acceptance:
+  - "The prototype exists under the Initiative's `artifacts/`, runs locally, and the user confirms it matches the snapshot."
+  - "Every state listed in the goal can be reached on fixture data."
+  - "No out-of-scope feature works; the copy icon on each weekday row is present but disabled."
+  - "The prototype is added to the Initiative's `artifacts` list."
+
+references:
+  - path: "../references/ui-snapshot.png"
+    summary: "The user's UI snapshot: weekly hours by weekday with ranges, add, remove and (disabled) copy controls; date-specific hours list with + Hours. The design to reproduce."
+  - path: "../artifacts/specification.md"
+    summary: "Task 001 output: the behaviour and states the screens must show."
+  - path: "../../../../../artifact-management/ui"
+    summary: "The UI stack, components and Storybook setup to build the prototype in."
+outputs:
+  - path: "../artifacts/availability-prototype"
+    summary: "Storybook prototype of the availability screens on fixture data. Run: npm install, npm run storybook (port 6007). Deviation: built on plain MUI 5, not @cogstate-dev/common-components-ui, which needs NPM_TOKEN to install; the real ui/ package will use the library. Copy icon on each weekday row is disabled and inert. Fixture date-specific hours use 2027-01-08 because the snapshot's Dec 18, 2026 is in the past. Added beyond the snapshot: Save/Cancel, add/edit dialog, banners, validation messages, and a "Times are in your timezone" line under the Weekly hours header. The review overlay and its data-proto-id markers have been removed. See the README in the folder."

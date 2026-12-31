@@ -1,0 +1,24 @@
+name: Backend Workflow Proxy
+ 
+on:
+  push:
+    branches:
+      - develop
+      - main
+      - 'release/**'
+ 
+  pull_request:
+ 
+  workflow_dispatch:
+ 
+jobs:
+  wf:
+    uses: cogstate-dev/workflow-lib/.github/workflows/router.yaml@ctop-workflow
+
+    
+    with:
+      event_name: ${{ github.event_name }}
+      ref_name: ${{ github.ref }}
+      repo_type: backend
+      runner: CGPL-Transdev-Runner1
+    secrets: inherit

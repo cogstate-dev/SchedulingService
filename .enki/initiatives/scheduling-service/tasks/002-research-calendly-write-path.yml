@@ -1,0 +1,52 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "002"
+title: "Research the Calendly availability write path"
+type: architecture
+mode: interactive
+dependencies: []
+status: done
+
+goal: >-
+  Write `.enki/initiatives/scheduling-service/artifacts/calendly-research.md`, answering with evidence from the Calendly
+  API v2 docs and live probes the user runs against a temporary Calendly account (a service account will replace it later):
+  whether and how a clinician's weekly hours and date-specific hours can be read and written through the API
+  (user availability schedules versus event-type availability), and how weekday and date rules, unavailable days and the
+  schedule timezone are represented;
+  what a successful write and each kind of refusal or failure return (status codes, error bodies), and whether writes are
+  all-or-nothing;
+  how to find the Calendly user (and event type, if needed) for a clinician;
+  the auth options (a service account user's token, OAuth app, per clinician versus organisation level), the scopes or
+  admin rights each needs, and which fits a service acting for many clinicians;
+  rate limits and pagination.
+  It marks every finding as either "verified with the temporary PAT" or "from docs only", and has a re-verification
+  checklist of the checks to re-run with the service account, especially anything about permissions, organisation
+  access (acting on other users' schedules) and plan-dependent features.
+  If writing availability is not possible, it sets out the options (for example a dedicated event type per clinician,
+  or a change of Initiative scope) for the user to decide, and records the decision.
+instructions: |
+  - The token comes from a temporary account and is entered only at the user's terminal for the current session. Never ask for it in chat.
+  - Write the probe scripts as PowerShell in the session scratchpad (not the repo) and give the user the full path; the user runs them in their own terminal and pastes the output back. Each script prompts for the token with `Read-Host -AsSecureString`, holds it in memory only, and clears it before exiting. It never writes the token to disk, the registry, a user or machine environment variable, a log or the console, and never passes it on a command line.
+  - Scripts print only what the research needs, with names, emails and user, organisation and event-type URIs or IDs already replaced with placeholders, so the pasted output carries no personal data or account identifiers.
+  - IDs of the temporary account (user, organisation, event types) are discovered at runtime by each script (for example via `GET /users/me`) and are never hardcoded in scripts, the research document or any repository file.
+  - Read-only probes: hand them to the user to run. Before any write probe, tell the user which call will change which schedule and wait for approval; the script restores the original hours afterwards.
+  - Where the research names a configuration key for the credential, use the generic `Calendly:AccessToken`, so swapping in the service account changes only the value.
+  - Facts only: name the endpoint and doc section or probe for every claim. Leave solution design to Task 003.
+skills:
+  - enki-interactively
+acceptance:
+  - "`calendly-research.md` exists under the Initiative's `artifacts/` and answers every question listed in the goal, citing a doc section or probe for each answer."
+  - "It states plainly whether weekly hours and date-specific hours can each be read and written, and through which endpoints."
+  - "If writing is not possible, the options and the user's decision are recorded."
+  - "Every finding is marked as verified with the temporary PAT or from docs only, and a re-verification checklist for the service account covers permissions, organisation access and plan-dependent features."
+  - "No token, personal data, or temporary-account IDs (user, organisation, event types) appear in the repository."
+  - "The research is added to the Initiative's `artifacts` list."
+
+references:
+  - path: "../initiative.yml"
+    summary: "Brief and constraints; Calendly is the source of truth."
+  - path: "https://developer.calendly.com/api-docs"
+    summary: "Calendly API v2 reference: availability schedules, event types, users, auth, rate limits."
+outputs:
+  - path: "../artifacts/calendly-research.md"
+    summary: "Calendly availability write path research: verified and docs-only findings, auth options, rate limits, and the service-account re-verification checklist."

@@ -1,0 +1,50 @@
+# yaml-language-server: $schema: ../../../schemas/task.schema.yml
+
+id: "007"
+title: "Save weekly hours"
+type: implementation
+mode: autonomous
+dependencies: ["006"]
+status: todo
+
+goal: >-
+  Architecture slice S2. In the Live Storybook story the Clinician edits Weekly Hours (adds and removes ranges, marks a
+  weekday Unavailable) and saves; the whole week is saved to Calendly in one write and the screen shows back what
+  Calendly holds (W1-W5, R2). Overlapping ranges, end not after start and times off the 15-minute step are refused with
+  the specification's message naming the day, before anything is sent to Calendly (§4). Existing date rules in Calendly
+  are left exactly as they were (D7). Every Change Attempt, saved or refused, is written to the Change Log with the
+  Clinician, time, before, requested and after values and outcome (§8), using the Attempted-then-final rows of
+  architecture §7.2, and no write is sent if the Attempted row cannot be appended (AD3).
+  It delivers what architecture §14 lists for S2: `HoursRules` (overlap, order, step, midnight, duplicate day),
+  `ReplaceWeeklyHours`, the `ChangeAttempt` runner, `ChangeLogEntry` with its migration, append-only trigger and
+  `ChangeLogStore`, the gateway read-modify-write with raw rule passthrough (§5.3, §5.4 steps 1-7), the
+  `PUT /api/v1/clinicians/{clinicianId}/hours/weekly` endpoint with `If-Match` (`428` without it), the editable
+  `WeeklyHoursEditor` with Save and Cancel, and the `Banner`.
+instructions: |
+  - Follow the architecture (and Task 005's decisions section where it exists). Build on Task 006's structure and conventions; keep the ui display/data split.
+  - The Calendly failure paths beyond a successful write and a validation refusal (rejection, failure, unconfirmed, stale, retries, the per-user lock) belong to Task 008. Here, any non-200 write answer may end as *Failed* with the generic §7 message; leave the detailed branches for 008 and say so in code comments only where a branch is deliberately simplified.
+  - Domain and Application tests use the specification's worked examples and wording, amended by AD1 (`23:59`) and OQ2 option (a).
+  - Never ask for the Calendly token in chat. For the live check, tell the user what to run and what to change, and ask them to confirm on the Calendly site. Writes in the Live story go only to the developer's own account.
+  - Docker is not available on the user's machine: write the Integration tests for the Change Log migration and trigger; they are excluded from `validate.ps1`.
+skills:
+  - enki-autonomously
+acceptance:
+  - "Domain unit tests cover every §4 rule that applies to Weekly Hours with the specification's examples and messages (touching ranges accepted, overlap, end not after start, step with `23:59` exempt, empty day Unavailable, duplicate weekday)."
+  - "Application unit tests cover the Change Attempt sequence for Saved, Refused (validation, not linked, another Clinician's hours filed under the caller) and the AD3 case where the Attempted append fails and nothing is sent."
+  - "Infrastructure unit tests show the weekly write sends seven `wday` rules plus every raw `date` rule from today on unchanged, and that the read-back result is what is returned."
+  - "Api unit tests cover `200` with the read-back `HoursResponse`, `400 validation` with `errors[]` naming the day, `403 forbidden`, `409 not-linked` and `428 precondition-required`."
+  - "Integration-category tests exist for the `ChangeLogEntry` mapping and prove an update or delete is refused by the trigger."
+  - "The ui editor supports adding and removing ranges, marking a weekday Unavailable, Save (spinner, controls disabled) and Cancel; the Banner shows success and the validation messages beside the day; fixture stories and Jest tests cover these states."
+  - "`.\\validate.ps1` passes."
+  - "The user has saved weekly hours from the Live story, seen the change on the Calendly site, and seen a Saved and a Refused row in the `ChangeLogEntry` table."
+
+references:
+  - path: "../artifacts/architecture.md"
+    summary: "§3.2 HoursRules, §4.1 ChangeAttempt runner, §5.3-§5.4 mapping and save sequence, §7.2 Change Log, §9.2 endpoint 2, §9.4 problem details, §10.3 editor components, §14 S2."
+  - path: "../artifacts/specification.md"
+    summary: "W1-W5, §4 validation, D7, R2, §8 Change Log: rules and worked examples for the tests."
+  - path: "../artifacts/calendly-research.md"
+    summary: "§3.3-§3.4 rules Calendly enforces on a write and the rules-list shape; §4 write responses."
+  - path: "../artifacts/availability-prototype"
+    summary: "Editor look and states (add, remove, Unavailable, save in progress, validation messages)."
+outputs: []

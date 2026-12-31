@@ -86,6 +86,8 @@ BenchmarkDotNet.Artifacts/
 project.lock.json
 project.fragment.lock.json
 artifacts/
+# but track Enki Initiative artifacts
+!.enki/**/artifacts/
 .artifacts/
 
 # ASP.NET Scaffolding
@@ -424,3 +426,6 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Storybook runtime lock
+**/.storybook/storybook.lock
